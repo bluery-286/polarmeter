@@ -68,8 +68,8 @@
     "ko": "급등 출발 뒤 더 오른 날은 과거 52%, 반반이에요. 장이 열린 뒤 방향은 예보하지 않아요."
    },
    "title": {
-    "en": "Monday: Korea is likely to open higher",
-    "ko": "월요일 한국장, 올라서 시작할 가능성이 높아요"
+    "en": "Korea is likely to open higher",
+    "ko": "오늘 한국장, 올라서 시작할 가능성이 높아요"
    }
   },
   "inputs": {
@@ -106,7 +106,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-11-27T18:47:27Z",
+ "generatedAt": "2026-11-29T15:26:11Z",
  "ledger": [
   {
    "actual": {
