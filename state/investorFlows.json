@@ -2,21 +2,6 @@
  "fetchErrors": 0,
  "items": [
   {
-   "date": "2026-08-03",
-   "fetchedAt": "2026-11-04T06:55:30.952397Z",
-   "kosdaq": {
-    "foreign": -2092.0,
-    "institution": 1669.0,
-    "personal": 302.0
-   },
-   "kospi": {
-    "foreign": -28220.0,
-    "institution": -19516.0,
-    "personal": 46523.0
-   },
-   "settled": true
-  },
-  {
    "date": "2026-08-04",
    "fetchedAt": "2026-11-04T06:55:30.952397Z",
    "kosdaq": {
@@ -1200,12 +1185,27 @@
     "personal": -17916.0
    },
    "settled": true
+  },
+  {
+   "date": "2026-11-30",
+   "fetchedAt": "2026-11-30T00:31:05.293665Z",
+   "kosdaq": {
+    "foreign": -696.0,
+    "institution": -114.0,
+    "personal": 831.0
+   },
+   "kospi": {
+    "foreign": 4748.0,
+    "institution": -1970.0,
+    "personal": -3436.0
+   },
+   "settled": false
   }
  ],
  "sourceId": "public-investor-flow-delayed",
  "sourceLabel": "네이버 증권 (지연)",
  "status": "ok",
  "unit": "KRW_100M",
- "updatedAt": "2026-11-30T00:16:09.045041Z",
+ "updatedAt": "2026-11-30T00:31:05.293665Z",
  "version": "investor-flows-v1"
 }
