@@ -402,6 +402,17 @@ OPEN_BIG_MOVE_PCT = 2.0
 OPEN_BIG_MOVE_TTL_MINUTES = 15
 
 
+def big_move_pct(value: Any) -> float | None:
+    # Codex #78: Twelve Data / FMP can pass changePct through as a numeric string ("2.31"); validate_candidate accepts it.
+    if isinstance(value, bool):
+        return None
+    try:
+        pct = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return pct if math.isfinite(pct) else None
+
+
 def open_market_big_move(snapshot: dict[str, Any], generated_at: datetime) -> bool:
     signals = snapshot.get('signals') or {}
     for market, keys in OPEN_INDEX_KEYS.items():
@@ -409,8 +420,8 @@ def open_market_big_move(snapshot: dict[str, Any], generated_at: datetime) -> bo
         if session.get('phase') != 'open':
             continue
         for key in keys:
-            pct = (signals.get(key) or {}).get('changePct')
-            if isinstance(pct, (int, float)) and not isinstance(pct, bool) and abs(pct) >= OPEN_BIG_MOVE_PCT:
+            pct = big_move_pct((signals.get(key) or {}).get('changePct'))
+            if pct is not None and abs(pct) >= OPEN_BIG_MOVE_PCT:
                 return True
     return False
 

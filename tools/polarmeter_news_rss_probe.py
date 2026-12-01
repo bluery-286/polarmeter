@@ -3645,7 +3645,7 @@ def issue_cluster_key(item: dict[str, Any]) -> str:
     # one card per tone, took the rising slot from "코스피, 외국인 '사자'에 2%대 상승" on a +2.2% day.
     # A house outlook (next year, target band) is not today's market report.
     if re.search(r'(코스피|코스닥|한국\s*증시|국내\s*증시)', raw, re.I) and re.search(r'(마감|개장|수급|외국인|기관|환율|최고치|숨고르기|급등|급락|폭락|추락|반등|회복|상승|하락|약세|강세|조정|\d[\d,]*선)', raw, re.I) \
-            and not KR_WRAP_OUTLOOK.search(raw):
+            and not kr_wrap_is_outlook(raw):
         return 'issue:kr_market_flow'
     stop_words = {'기사', '뉴스', '오늘', '관련', '소개한', '집중조명'}
     tokens = [token for token in text.split() if len(token) >= 2 and token not in stop_words]
@@ -3777,6 +3777,13 @@ def russia_ukraine_ceasefire_issue_key(item: dict[str, Any]) -> str | None:
 MAX_CARDS_PER_CATEGORY = 8
 MAX_CARDS_PER_SOURCE = 3
 KR_WRAP_OUTLOOK = re.compile(r'내년|상단|하단|목표\s*(?:치|지수)|밴드|센터장|하우스\s*뷰|연간\s*전망|\d{4}\s*년\s*전망')
+# Codex #87: "내년 수요 기대에 코스피 2% 상승 마감" is today's wrap that only cites next year as a driver.
+# A headline that reports today's realized move stays in the KOSPI wrap group.
+KR_WRAP_REALIZED = re.compile(r'마감|장\s*중|출발|개장|\d+(?:\.\d+)?\s*%\s*(?:대\s*)?(?:상승|하락|급등|급락|오름|내림|↑|↓)')
+
+
+def kr_wrap_is_outlook(raw: str) -> bool:
+    return bool(KR_WRAP_OUTLOOK.search(raw)) and not KR_WRAP_REALIZED.search(raw)
 MARKET_WRAP_KEYS = {'issue:us_index_market_wrap', 'issue:kr_market_flow'}
 MARKET_WRAP_RECENT_HOURS = 3.0
 MARKET_WRAP_SCORE_FLOOR = 90.0

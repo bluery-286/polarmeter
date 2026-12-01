@@ -468,8 +468,9 @@ def after_holiday_copy(row: Mapping[str, Any]) -> dict[str, Any]:
     name_ko, name_en = holiday_between(row['prevSession'], row['targetSession']) or ('미국 공휴일', 'US holiday')
     return {'events': [],
             'title': {'ko': f'{name_ko} 휴장 다음 날이라 오늘 밤은 쉬어요', 'en': f'Day after {name_en}: no read tonight'},
-            'note': {'ko': '휴장 뒤에는 미국장이 열리기 전까지 선물 거래가 멈춰 있어 출발 방향을 볼 시세가 없어요.',
-                     'en': 'Futures stay paused until the US open after the holiday, so there is no overnight move to read.'}}
+            # Codex #83: a missing Yahoo bar only says the quote is unavailable, not that futures trading is paused.
+            'note': {'ko': '휴장 다음 날이라 출발 방향을 볼 선물 시세를 받지 못했어요. 미국장이 열리면 다시 볼게요.',
+                     'en': 'The day after the holiday, no usable futures quote came in to read the overnight move. We will check again at the US open.'}}
 
 
 def holiday_evening(now: datetime) -> date | None:
