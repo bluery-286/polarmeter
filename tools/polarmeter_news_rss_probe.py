@@ -1164,7 +1164,10 @@ def critical_market_event(headline: str) -> tuple[bool, str | None]:
     outlook_piece = re.search(r'내년|올해|전망|예상|\b(?:outlook|forecast|next\s+year)\b', headline, re.I)
     if not outlook_piece and any(keyword.lower() in text for keyword in CRITICAL_NEWS_KEYWORDS):
         return True, 'critical_keyword'
-    if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[:2]):
+    # 2026-12-01: "[뉴욕증시] AI주 반등에도…나스닥 지난달 3.77% 하락" was a top-three large_market_move card on a
+    # quiet day. A month's or a week's tally is not today's move.
+    if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[:2]) \
+            and not MULTI_PERIOD_TALLY.search(headline) and not BIG_MOVE_NOT_TODAY.search(headline):
         return True, 'large_market_move'
     # The 11-24 heavyweight / 1,000-point patterns count only today's move ("falls 1,600 points in two sessions" is not).
     if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[2:]) and not BIG_MOVE_NOT_TODAY.search(headline) \
@@ -1668,6 +1671,11 @@ KR_INDEX_STRONG_MOVE = re.compile(r'(코스피|코스닥|나스닥|다우|S&P\s*
 KR_INDEX_STRONG_MOVE_NOT_EVENT = re.compile(
     r'우려|경고|가능성|전망|예상|공포|대비|시나리오|할까|하나|\?|이번\s*주|주간|한\s*주|지난주|누적|연초|이후|만에|이틀|사흘|'
     r'지난해|작년|역대|과거|때처럼|당시|선물|급등주|급락주')
+MULTI_PERIOD_TALLY = re.compile(
+    r'지난\s*달|지난\s*주|이번\s*주|이번\s*달|이달|한\s*달|월간|주간|\d{1,2}\s*월\s*(?:한\s*달|들어|중|간)|누적|연초|연간|'
+    r'올\s*들어|올해\s*들어|\d+\s*거래일|\d+\s*(?:일|주|개월)\s*(?:연속|만에|째)|이틀|사흘|나흘|'
+    r'\bfor\s+the\s+(?:month|week|year|quarter)\b|\bin\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\b',
+    re.I)
 BIG_MOVE_NOT_TODAY = re.compile(
     r'\bsince\b|\bin\s+(?:two|three|four|five|\d+)\s+(?:sessions|days|weeks|months)|\bover\s+(?:the\s+)?(?:past|last)\b|'
     r'this\s+week|last\s+week|for\s+the\s+week|\bweekly\b|\bmonthly\b|year[-\s]to[-\s]date|\bytd\b|\bso\s+far\b|'
