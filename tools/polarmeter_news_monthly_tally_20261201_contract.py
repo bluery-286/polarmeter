@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""2026-12-01: "[뉴욕증시] AI주 반등에도…나스닥 지난달 3.77% 하락" was a top-three large_market_move card on a quiet
+day. A month's or a week's tally is not today's big move; today's moves stay critical."""
+from __future__ import annotations
+
+import polarmeter_news_rss_probe as probe
+
+NOT_TODAY = [
+    '[뉴욕증시] AI주 반등에도…나스닥 지난달 3.77% 하락',
+    '코스피, 11월 한 달 5.2% 하락',
+    '코스닥 이번 주 4% 상승',
+    '나스닥 3거래일 연속 2.5% 넘게 하락',
+    'Nasdaq drops 4% for the month',
+    'S&P 500 falls 3% in November',
+]
+TODAY = [
+    '나스닥 3.2% 급등 마감',
+    '코스피 3% 상승…외국인 순매수',
+    '코스피 2.5% 하락 출발',
+    'Nasdaq surges 3% on Nvidia',
+]
+
+
+def main() -> int:
+    failures = []
+    for head in NOT_TODAY:
+        if probe.critical_market_event(head)[1] == 'large_market_move':
+            failures.append(f'tally marked as today big move: {head}')
+    for head in TODAY:
+        if probe.critical_market_event(head) != (True, 'large_market_move'):
+            failures.append(f'today big move lost: {head} -> {probe.critical_market_event(head)}')
+    if failures:
+        print('FAIL', *failures, sep='\n- ')
+        return 1
+    print('PASS monthly tally is not a big move')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
