@@ -50,8 +50,8 @@ CRITICAL_NEWS_KEYWORDS = [
 ]
 
 CRITICAL_MARKET_MOVE_PATTERNS = [
-    re.compile(r'(나스닥|S&P500|S&P 500|코스피|코스닥)[^\n]{0,24}(2\.\d|[3-9])%[^\n]{0,12}(상승|급등|하락|급락|폭락)', re.I),
-    re.compile(r'(nasdaq|s&p\s*500|dow)[^\n]{0,24}(jumps?|surges?|rallies|plunges?|crashes?|drops?)[^\n]{0,24}(2\.\d|[3-9])%', re.I),
+    re.compile(r'(나스닥|S&P500|S&P 500|코스피|코스닥)[^\n]{0,24}?(?<![\d.])(2\.\d+|[3-9](?:\.\d+)?|[1-9]\d(?:\.\d+)?)%[^\n]{0,12}(상승|급등|하락|급락|폭락)', re.I),
+    re.compile(r'(nasdaq|s&p\s*500|dow)[^\n]{0,24}(jumps?|surges?|rallies|plunges?|crashes?|drops?)[^\n]{0,24}?(?<![\d.])(2\.\d+|[3-9](?:\.\d+)?|[1-9]\d(?:\.\d+)?)%', re.I),
     # 2026-11-24: "Nvidia Stock Rises 28% After Jensen Huang Reinstated" was a STANDARD card. A double-digit move
     # in an index heavyweight, or a 1,000-point Dow day, moves the whole market temperature.
     re.compile(r'(nvidia|apple|microsoft|alphabet|google|amazon|meta|tesla|broadcom|tsmc)[^\n]{0,30}'
@@ -1164,19 +1164,21 @@ def critical_market_event(headline: str) -> tuple[bool, str | None]:
     outlook_piece = re.search(r'내년|올해|전망|예상|\b(?:outlook|forecast|next\s+year)\b', headline, re.I)
     if not outlook_piece and any(keyword.lower() in text for keyword in CRITICAL_NEWS_KEYWORDS):
         return True, 'critical_keyword'
+    # 2026-12-01: the percent needs a number boundary — "코스피 1.25% 상승" read its last digit as "5%".
     # 2026-12-01: "[뉴욕증시] AI주 반등에도…나스닥 지난달 3.77% 하락" was a top-three large_market_move card on a
     # quiet day. A month's or a week's tally is not today's move.
     if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[:2]) \
-            and not MULTI_PERIOD_TALLY.search(headline) and not BIG_MOVE_NOT_TODAY.search(headline):
+            and not tally_not_today(headline) and not BIG_MOVE_NOT_TODAY.search(headline):
         return True, 'large_market_move'
     # The 11-24 heavyweight / 1,000-point patterns count only today's move ("falls 1,600 points in two sessions" is not).
     if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[2:]) and not BIG_MOVE_NOT_TODAY.search(headline) \
-            and not re.search(r'이번\s*주|주간|한\s*주|지난주|누적|연초|이후|만에|이틀|사흘', headline):
+            and not tally_not_today(headline) and not re.search(r'이번\s*주|주간|한\s*주|지난주|누적|연초|이후|만에|이틀|사흘', headline):
         return True, 'large_market_move'
     # 2026-11-24 14:31: KOSPI +7% ("코스피 '젠슨 황 복귀'에 급등...장중 5천 선 회복") was a STANDARD card under three
     # oil stories, because a Korean wire often names no percent. An index named with 급등/폭등/급락/폭락 is
     # today's big move unless it is a worry, a forecast, a question or a multi-day tally.
-    if KR_INDEX_STRONG_MOVE.search(headline) and not KR_INDEX_STRONG_MOVE_NOT_EVENT.search(headline):
+    if KR_INDEX_STRONG_MOVE.search(headline) and not KR_INDEX_STRONG_MOVE_NOT_EVENT.search(headline) \
+            and not tally_not_today(headline):
         return True, 'large_market_move'
     return False, None
 
@@ -1676,6 +1678,15 @@ MULTI_PERIOD_TALLY = re.compile(
     r'올\s*들어|올해\s*들어|\d+\s*거래일|\d+\s*(?:일|주|개월)\s*(?:연속|만에|째)|이틀|사흘|나흘|'
     r'\bfor\s+the\s+(?:month|week|year|quarter)\b|\bin\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\b',
     re.I)
+# A headline that says it is today's session keeps its daily move even when it compares it with a month
+# ("코스피 오늘 3% 상승, 11월 중 최대 상승폭", "Nasdaq jumps 3% today, its best daily gain in November").
+CURRENT_SESSION_MOVE = re.compile(r'오늘|장중|하루\s*새|하루\s*만에|일일|\btoday\b|\bintraday\b|\bdaily\s+(?:gain|drop|loss|move)', re.I)
+
+
+def tally_not_today(headline: str) -> bool:
+    return bool(MULTI_PERIOD_TALLY.search(headline)) and not CURRENT_SESSION_MOVE.search(headline)
+
+
 BIG_MOVE_NOT_TODAY = re.compile(
     r'\bsince\b|\bin\s+(?:two|three|four|five|\d+)\s+(?:sessions|days|weeks|months)|\bover\s+(?:the\s+)?(?:past|last)\b|'
     r'this\s+week|last\s+week|for\s+the\s+week|\bweekly\b|\bmonthly\b|year[-\s]to[-\s]date|\bytd\b|\bso\s+far\b|'

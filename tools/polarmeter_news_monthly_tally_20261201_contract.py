@@ -12,12 +12,22 @@ NOT_TODAY = [
     '나스닥 3거래일 연속 2.5% 넘게 하락',
     'Nasdaq drops 4% for the month',
     'S&P 500 falls 3% in November',
+    '“미국 기술주 훈풍에 외국인·개인 동반 매수”…코스피 1.25% 상승, 5300선 공방',
+    'Nasdaq jumps 1.5% as chips rally',
+    '나스닥 0.35% 하락',
+    '나스닥 지난달 급락',
+    '코스피 이번 달 폭락',
+    'Nvidia stock falls 15% in November',
 ]
 TODAY = [
     '나스닥 3.2% 급등 마감',
     '코스피 3% 상승…외국인 순매수',
     '코스피 2.5% 하락 출발',
     'Nasdaq surges 3% on Nvidia',
+    '코스피 2.15% 상승 마감',
+    '나스닥 12% 폭락',
+    '코스피 오늘 3% 상승, 11월 중 최대 상승폭',
+    'Nasdaq jumps 3% today, its best daily gain in November',
 ]
 
 
