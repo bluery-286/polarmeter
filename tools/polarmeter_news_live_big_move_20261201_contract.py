@@ -85,6 +85,15 @@ def main() -> int:
     count, _ = run(signals(3.2), forecast)
     if count:
         failures.append('a tomorrow forecast is not a report of the live move')
+    recover = ITEMS[:3] + [card('[마켓펄스] 돌아온 외인 수급에 코스피 5300선 회복', '2026-12-01T01:09:00Z', 'issue:kr_market_flow')]
+    count, items = run(signals(2.2), recover)
+    if count != 1 or '5300선 회복' not in items[0]['headline']:
+        failures.append('"5300선 회복" reports the rise and is lifted on a +2.2% day')
+    fading = ITEMS[:3] + [card('코스피, 5300선 회복 후 상승폭 축소…외국인 818억 순매수', '2026-12-01T00:48:00Z', 'issue:kr_market_flow'),
+                          card('코스피, 외국인 ‘사자’에 2%대 상승…SK하닉 5%↑', '2026-12-01T03:12:00Z', 'issue:kr_market_flow')]
+    count, items = run(signals(2.2), fading)
+    if count != 1 or '사자' not in items[0]['headline']:
+        failures.append(f'the fresh 2% rise report leads, not a fading one: {items[0]["headline"]}')
     if failures:
         print('FAIL', *failures, sep='\n- ')
         return 1
