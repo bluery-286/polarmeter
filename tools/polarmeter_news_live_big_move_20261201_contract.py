@@ -72,6 +72,19 @@ def main() -> int:
     ] + [card('뉴욕증시 하락 마감, 나스닥 3.1%↓', '2026-12-01T01:00:00Z', 'issue:us_index_market_wrap')])
     if count:
         failures.append('a same-direction US story already in the top three covers the move')
+    # Codex review on #84: split pair, shared story, tomorrow forecast.
+    split = ITEMS[:3] + [card('코스피 급락…외국인 매도', '2026-12-01T02:40:00Z', 'issue:kr_market_flow')]
+    count, _ = run(signals(3.2, kosdaq=-4.0), split)
+    if count:
+        failures.append('KOSPI +3.2% / KOSDAQ -4.0% must not lift a story by one direction word')
+    both = ITEMS[:3] + [card('코스피·나스닥 동반 급등', '2026-12-01T02:40:00Z')]
+    count, items = run(signals(3.2, nq=3.0), both)
+    if count != 1 or sum(1 for item in items if item['headline'] == '코스피·나스닥 동반 급등') != 1:
+        failures.append(f'a story naming both markets is lifted once: {count}')
+    forecast = ITEMS[:3] + [card('코스피, 내일 상승할 듯', '2026-12-01T02:40:00Z')]
+    count, _ = run(signals(3.2), forecast)
+    if count:
+        failures.append('a tomorrow forecast is not a report of the live move')
     if failures:
         print('FAIL', *failures, sep='\n- ')
         return 1

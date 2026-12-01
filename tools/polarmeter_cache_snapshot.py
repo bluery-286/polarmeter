@@ -1602,8 +1602,9 @@ def drop_news_contradicted_by_live(news: dict[str, Any], signals: dict[str, dict
 # of that move is in the top three, the freshest report of it leads the page.
 LIVE_BIG_MOVE_NEWS_PCT = 2.0
 LIVE_BIG_MOVE_NEWS_MAX_AGE_HOURS = 6
+LIVE_BIG_MOVE_SPLIT_PCT = 1.0
 KR_INDEX_NOUN = r'(?:코스피|코스닥|\bKOSPI\b|\bKOSDAQ\b)'
-INDEX_MOVE_NOT_TODAY = r'\?|올까|일까|전망|예상|이번\s*주|주간|지난주|지난달|\d+\s*월\s*(?:한\s*달|중)|누적|연초|잔인했던'
+INDEX_MOVE_NOT_TODAY = r'\?|올까|일까|전망|예상|내일|다음\s*주|듯|가능성|이번\s*주|주간|지난주|지난달|\d+\s*월\s*(?:한\s*달|중)|누적|연초|잔인했던'
 MARKET_WRAP_ISSUES = {'kr': 'issue:kr_market_flow', 'us': 'issue:us_index_market_wrap'}
 
 
@@ -1645,6 +1646,10 @@ def lift_news_for_live_big_move(news: dict[str, Any], signals: dict[str, dict[st
         big = max(moves, key=abs)
         if abs(big) < LIVE_BIG_MOVE_NEWS_PCT:
             continue
+        # Paired indices moving clearly apart (KOSPI +3%, KOSDAQ -4%): one direction word cannot tell which
+        # index a headline means, so nothing is lifted.
+        if any(pct * big < 0 and abs(pct) >= LIVE_BIG_MOVE_SPLIT_PCT for pct in moves):
+            continue
         want = 'up' if big > 0 else 'down'
         best: tuple[tuple[bool, datetime], dict[str, Any]] | None = None
         covered = False
@@ -1665,7 +1670,8 @@ def lift_news_for_live_big_move(news: dict[str, Any], signals: dict[str, dict[st
             key = (wrap, published)
             if best is None or key > best[0]:
                 best = (key, item)
-        if not covered and best is not None:
+        # One "코스피·나스닥 동반 급등" story can be the pick for both markets: it is lifted once.
+        if not covered and best is not None and not any(best[1] is other for other in lifted):
             lifted.append(best[1])
     if not lifted:
         return 0
