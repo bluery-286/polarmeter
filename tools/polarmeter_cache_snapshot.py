@@ -1604,7 +1604,7 @@ LIVE_BIG_MOVE_NEWS_PCT = 2.0
 LIVE_BIG_MOVE_NEWS_MAX_AGE_HOURS = 6
 LIVE_BIG_MOVE_SPLIT_PCT = 1.0
 KR_INDEX_NOUN = r'(?:코스피|코스닥|\bKOSPI\b|\bKOSDAQ\b)'
-INDEX_MOVE_NOT_TODAY = r'\?|올까|일까|전망|예상|내일|다음\s*주|듯|가능성|이번\s*주|주간|지난주|지난달|\d+\s*월\s*(?:한\s*달|중)|누적|연초|잔인했던'
+INDEX_MOVE_NOT_TODAY = r'\?|[가-힣]까(?![가-힣])|할\s*수\s*(?:도|있)|올까|일까|전망|예상|내일|다음\s*주|듯|가능성|이번\s*주|주간|지난주|지난달|\d+\s*월\s*(?:한\s*달|중)|누적|연초|잔인했던'
 MARKET_WRAP_ISSUES = {'kr': 'issue:kr_market_flow', 'us': 'issue:us_index_market_wrap'}
 
 
@@ -1619,8 +1619,13 @@ def news_index_direction(noun: str, text: str) -> str | None:
     # A move that is fading ("상승폭 축소", "상승분 반납") does not report the day's direction.
     if LIFT_FADING.search(text):
         return None
-    down = re.search(noun + r'(?:[·, ]+' + noun + r')*[^\n…]{0,24}?' + LIFT_INDEX_DOWN, text, re.I)
-    up = re.search(noun + r'(?:[·, ]+' + noun + r')*[^\n…]{0,24}?' + LIFT_INDEX_UP, text, re.I)
+    # Codex #87: "코스피 보합 속 삼성전자 5% 상승" - the stock rose, not the index. The span after the index name
+    # stops at a flat/contrast clause so a constituent's move cannot set the index direction.
+    if re.search(noun + r'\s*(?:지수\s*)?(?:는|은|이|가)?\s*보합', text, re.I):
+        return None
+    span = r'(?:(?!보합|속\s|가운데|반면|와\s*달리|과\s*달리|에도\s)[^\n…]){0,24}?'
+    down = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_DOWN, text, re.I)
+    up = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_UP, text, re.I)
     if down and not up:
         return 'down'
     if up and not down:

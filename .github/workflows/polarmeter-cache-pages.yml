@@ -26,6 +26,11 @@ on:
     # when CPI, Employment Situation, or FOMC is within the release window.
     - cron: '6,21,36,51 12,13,14 * * 1-5'
     - cron: '6,21,36,51 18,19 * * 1-5'
+    # Big-move refresh check (Codex #78): on a day an open core index moved 2% or more the worker sets
+    # nextRefreshAt 15 minutes ahead. These quarter-hour checks go through the nextRefreshAt guard below,
+    # so they build only when the public cache is due (KR 09:00-15:59 KST, US 13:00-20:59 UTC).
+    - cron: '12,27,42,57 0-6 * * 1-5'
+    - cron: '12,27,42,57 13-20 * * 1-5'
     # Weekends: hourly headline/cache check. The worker keeps market data
     # labeled by dataAsOf instead of pretending closed markets are live.
     - cron: '17 * * * 0,6'
@@ -185,6 +190,7 @@ jobs:
           PYTHONPATH=tools python3 tools/polarmeter_news_p1_20261122_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_news_live_big_move_20261201_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_news_monthly_tally_20261201_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_codex_review_20261201_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_news_big_move_20261124_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_worker_error_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_data_history_contract.py
