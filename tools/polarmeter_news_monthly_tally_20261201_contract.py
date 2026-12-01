@@ -39,6 +39,14 @@ def main() -> int:
     for head in TODAY:
         if probe.critical_market_event(head) != (True, 'large_market_move'):
             failures.append(f'today big move lost: {head} -> {probe.critical_market_event(head)}')
+    outlook = '하나증권 “반도체株 내년 1분기까지 반등…코스피 상단 8500”'
+    if probe.issue_cluster_key({'headline': outlook, 'displayHeadline': outlook, 'sourceName': '', 'publishedAt': '2026-12-01T04:38:00Z'}) == 'issue:kr_market_flow':
+        failures.append('a house outlook must not take the KOSPI wrap slot')
+    hynix = '코스피, 외국인 ‘사자’에 2%대 상승…SK하닉 5%↑'
+    if probe.looks_suspicious_headline(hynix, {'kospi': 5300, 'kosdaq': 740, 'kospi_pct': 2.2, 'kosdaq_pct': 0.7}):
+        failures.append('a stock move after "…" is not a KOSPI 5% claim')
+    if not probe.looks_suspicious_headline('코스피 7% 폭등', {'kospi': 5300, 'kosdaq': 740, 'kospi_pct': 0.5, 'kosdaq_pct': 0.2}):
+        failures.append('an unbacked KOSPI 7% claim stays suspicious')
     if failures:
         print('FAIL', *failures, sep='\n- ')
         return 1

@@ -2079,7 +2079,8 @@ def looks_suspicious_headline(title: str, reference: dict[str, float] | None = N
             return True
     # A headline claiming a domestic index moved 5%+ needs the previous public move to back it: on a real
     # 5% day (11-10: 매수 사이드카) the previous snapshot already shows a 3%+ move.
-    big_move = re.search(r'(코스피|코스닥)[^\n]{0,24}([5-9](?:\.\d+)?)\s*[%％][^\n]{0,12}(급등|급락|폭등|폭락|급반등|↑|↓)|'
+    # 2026-12-01: "코스피, 외국인 '사자'에 2%대 상승…SK하닉 5%↑" — the 5% after "…" is SK hynix, not KOSPI.
+    big_move = re.search(r'(코스피|코스닥)[^\n…|]{0,24}?(?<![\d.])([5-9](?:\.\d+)?)\s*[%％][^\n]{0,12}(급등|급락|폭등|폭락|급반등|↑|↓)|'
                          r'([5-9](?:\.\d+)?)\s*[%％]\s*(?:대\s*)?(?:급등|급락|폭등|폭락|급반등)', title)
     if big_move and re.search(r'코스피|코스닥|kospi|kosdaq', title, re.I):
         backed = any(abs(levels.get(f'{name}_pct') or 0) >= 3 for name in ('kospi', 'kosdaq'))
@@ -3640,7 +3641,11 @@ def issue_cluster_key(item: dict[str, Any]) -> str:
         return 'issue:us_index_market_wrap'
     if re.search(r'(sk\s*하이닉스|하이닉스|삼성전자|삼성)', raw, re.I) and re.search(r'(시총|1위|대장주|왕좌|반도체\s*랠리)', raw, re.I):
         return 'issue:kr_semiconductor_leadership'
-    if re.search(r'(코스피|코스닥|한국\s*증시|국내\s*증시)', raw, re.I) and re.search(r'(마감|개장|수급|외국인|기관|환율|최고치|숨고르기|급등|급락|폭락|추락|반등|회복|상승|하락|약세|강세|조정|\d[\d,]*선)', raw, re.I):
+    # 2026-12-01 13:52: "하나증권 '반도체株 내년 1분기까지 반등…코스피 상단 8500'" joined the KOSPI wrap group and,
+    # one card per tone, took the rising slot from "코스피, 외국인 '사자'에 2%대 상승" on a +2.2% day.
+    # A house outlook (next year, target band) is not today's market report.
+    if re.search(r'(코스피|코스닥|한국\s*증시|국내\s*증시)', raw, re.I) and re.search(r'(마감|개장|수급|외국인|기관|환율|최고치|숨고르기|급등|급락|폭락|추락|반등|회복|상승|하락|약세|강세|조정|\d[\d,]*선)', raw, re.I) \
+            and not KR_WRAP_OUTLOOK.search(raw):
         return 'issue:kr_market_flow'
     stop_words = {'기사', '뉴스', '오늘', '관련', '소개한', '집중조명'}
     tokens = [token for token in text.split() if len(token) >= 2 and token not in stop_words]
@@ -3771,6 +3776,7 @@ def russia_ukraine_ceasefire_issue_key(item: dict[str, Any]) -> str | None:
 
 MAX_CARDS_PER_CATEGORY = 8
 MAX_CARDS_PER_SOURCE = 3
+KR_WRAP_OUTLOOK = re.compile(r'내년|상단|하단|목표\s*(?:치|지수)|밴드|센터장|하우스\s*뷰|연간\s*전망|\d{4}\s*년\s*전망')
 MARKET_WRAP_KEYS = {'issue:us_index_market_wrap', 'issue:kr_market_flow'}
 MARKET_WRAP_RECENT_HOURS = 3.0
 MARKET_WRAP_SCORE_FLOOR = 90.0

@@ -1608,9 +1608,19 @@ INDEX_MOVE_NOT_TODAY = r'\?|올까|일까|전망|예상|내일|다음\s*주|듯|
 MARKET_WRAP_ISSUES = {'kr': 'issue:kr_market_flow', 'us': 'issue:us_index_market_wrap'}
 
 
+# "코스피 5300선 회복", "5200선 탈환" report a rise without the word 상승; "…선 붕괴" a fall.
+LIFT_INDEX_UP = r'(?:' + US_INDEX_UP + r'|회복|탈환)'
+LIFT_INDEX_DOWN = r'(?:' + US_INDEX_DOWN + r'|붕괴|내줘|무너)'
+LIFT_FADING = re.compile(r'(?:상승|오름|하락|내림)\s*폭\s*(?:축소|반납|줄|만회)|(?:상승|하락)분\s*(?:반납|만회)|상승\s*탄력\s*둔화')
+
+
 def news_index_direction(noun: str, text: str) -> str | None:
-    down = re.search(noun + r'(?:[·, ]+' + noun + r')*[^\n]{0,12}?' + US_INDEX_DOWN, text, re.I)
-    up = re.search(noun + r'(?:[·, ]+' + noun + r')*[^\n]{0,12}?' + US_INDEX_UP, text, re.I)
+    # The market watch reads 24 characters after the index name ("코스피, 외국인 '사자'에 2%대 상승").
+    # A move that is fading ("상승폭 축소", "상승분 반납") does not report the day's direction.
+    if LIFT_FADING.search(text):
+        return None
+    down = re.search(noun + r'(?:[·, ]+' + noun + r')*[^\n…]{0,24}?' + LIFT_INDEX_DOWN, text, re.I)
+    up = re.search(noun + r'(?:[·, ]+' + noun + r')*[^\n…]{0,24}?' + LIFT_INDEX_UP, text, re.I)
     if down and not up:
         return 'down'
     if up and not down:
