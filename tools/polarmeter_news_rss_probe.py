@@ -50,8 +50,8 @@ CRITICAL_NEWS_KEYWORDS = [
 ]
 
 CRITICAL_MARKET_MOVE_PATTERNS = [
-    re.compile(r'(나스닥|S&P500|S&P 500|코스피|코스닥)[^\n]{0,24}(2\.\d|[3-9])%[^\n]{0,12}(상승|급등|하락|급락|폭락)', re.I),
-    re.compile(r'(nasdaq|s&p\s*500|dow)[^\n]{0,24}(jumps?|surges?|rallies|plunges?|crashes?|drops?)[^\n]{0,24}(2\.\d|[3-9])%', re.I),
+    re.compile(r'(나스닥|S&P500|S&P 500|코스피|코스닥)[^\n]{0,24}?(?<![\d.])(2\.\d+|[3-9](?:\.\d+)?|[1-9]\d(?:\.\d+)?)%[^\n]{0,12}(상승|급등|하락|급락|폭락)', re.I),
+    re.compile(r'(nasdaq|s&p\s*500|dow)[^\n]{0,24}(jumps?|surges?|rallies|plunges?|crashes?|drops?)[^\n]{0,24}?(?<![\d.])(2\.\d+|[3-9](?:\.\d+)?|[1-9]\d(?:\.\d+)?)%', re.I),
     # 2026-11-24: "Nvidia Stock Rises 28% After Jensen Huang Reinstated" was a STANDARD card. A double-digit move
     # in an index heavyweight, or a 1,000-point Dow day, moves the whole market temperature.
     re.compile(r'(nvidia|apple|microsoft|alphabet|google|amazon|meta|tesla|broadcom|tsmc)[^\n]{0,30}'
@@ -1164,6 +1164,7 @@ def critical_market_event(headline: str) -> tuple[bool, str | None]:
     outlook_piece = re.search(r'내년|올해|전망|예상|\b(?:outlook|forecast|next\s+year)\b', headline, re.I)
     if not outlook_piece and any(keyword.lower() in text for keyword in CRITICAL_NEWS_KEYWORDS):
         return True, 'critical_keyword'
+    # 2026-12-01: the percent needs a number boundary — "코스피 1.25% 상승" read its last digit as "5%".
     # 2026-12-01: "[뉴욕증시] AI주 반등에도…나스닥 지난달 3.77% 하락" was a top-three large_market_move card on a
     # quiet day. A month's or a week's tally is not today's move.
     if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[:2]) \
