@@ -1,6 +1,6 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-02T21:16:46Z",
+ "generatedAt": "2026-12-02T23:16:27Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-02",
@@ -646,12 +646,17 @@
     "target": "2026-12-02"
    },
    {
-    "actual": null,
+    "actual": {
+     "closePct": -0.04,
+     "openPct": -0.18
+    },
     "issues": [
      {
       "at": "2026-12-01T21:16:37Z",
       "close": null,
+      "closeHit": null,
       "open": null,
+      "openHit": null,
       "rangePct": 1.52,
       "slot": "close",
       "stage": 4
@@ -659,13 +664,16 @@
      {
       "at": "2026-12-02T12:17:04Z",
       "close": "none",
+      "closeHit": null,
       "open": null,
+      "openHit": null,
       "rangePct": 1.53,
       "slot": "2110",
       "stage": 4
      }
     ],
     "market": "us",
+    "rangeInside": true,
     "target": "2026-12-02"
    },
    {
@@ -747,9 +755,9 @@
     }
    },
    "us": {
-    "rangeDays": 3,
-    "rangeInside": 3,
-    "sessions": 3,
+    "rangeDays": 4,
+    "rangeInside": 4,
+    "sessions": 4,
     "slots": {
      "2110": {
       "closeCalls": 3,
