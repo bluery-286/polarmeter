@@ -1621,8 +1621,8 @@ def news_index_direction(noun: str, text: str) -> str | None:
         return None
     # Codex #87: "코스피 보합 속 삼성전자 5% 상승" - the stock rose, not the index. The span after the index name
     # stops at a flat/contrast clause so a constituent's move cannot set the index direction.
-    if re.search(noun + r'\s*(?:지수\s*)?(?:는|은|이|가)?\s*보합', text, re.I):
-        return None
+    # Codex #88: "코스피는 보합, 코스닥 3% 하락" - only the flat index's clause is dropped; the other index still counts.
+    text = re.sub(noun + r'\s*(?:지수\s*)?(?:는|은|이|가)?\s*보합', ' ', text, flags=re.I)
     span = r'(?:(?!보합|속\s|가운데|반면|와\s*달리|과\s*달리|에도\s)[^\n…]){0,24}?'
     down = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_DOWN, text, re.I)
     up = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_UP, text, re.I)

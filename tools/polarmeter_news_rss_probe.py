@@ -3779,7 +3779,9 @@ MAX_CARDS_PER_SOURCE = 3
 KR_WRAP_OUTLOOK = re.compile(r'내년|상단|하단|목표\s*(?:치|지수)|밴드|센터장|하우스\s*뷰|연간\s*전망|\d{4}\s*년\s*전망')
 # Codex #87: "내년 수요 기대에 코스피 2% 상승 마감" is today's wrap that only cites next year as a driver.
 # A headline that reports today's realized move stays in the KOSPI wrap group.
-KR_WRAP_REALIZED = re.compile(r'마감|장\s*중|출발|개장|\d+(?:\.\d+)?\s*%\s*(?:대\s*)?(?:상승|하락|급등|급락|오름|내림|↑|↓)')
+# Codex #88: "내년 코스피 10% 상승 전망" - a percentage followed by a projection word is a forecast, not today's move.
+KR_WRAP_REALIZED = re.compile(r'마감|장\s*중|출발|개장|\d+(?:\.\d+)?\s*%\s*(?:대\s*)?(?:상승|하락|급등|급락|오름|내림|↑|↓)'
+                              r'(?!\s*(?:을|를|도|이|가)?\s*(?:전망|예상|관측|가능|목표|기대|여력|할|한다|하리|예측|점쳐))')
 
 
 def kr_wrap_is_outlook(raw: str) -> bool:
