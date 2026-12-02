@@ -124,8 +124,11 @@ def check_kr_bar_from_naver() -> None:
     kr = {date(2026, 11, 25): (1.0, 1.0, 1.0, 1.0)}
     assert wo.fill_kr_from_official(kr, {'2026-11-26': {'open': 101.5, 'close': 103.0}, '2026-11-25': {'open': 9, 'close': 9},
                                          '2026-11-27': {'open': 1, 'close': 2}, '2026-11-24': {'open': None, 'close': None}},
-                                    date(2026, 11, 27)) == [date(2026, 11, 26)]
+                                    kst(2026, 11, 27, 6, 55)) == [date(2026, 11, 26)]
     assert kr[date(2026, 11, 26)] == (101.5, 103.0, 101.5, 103.0) and kr[date(2026, 11, 25)] == (1.0, 1.0, 1.0, 1.0)
+    today = {'2026-11-27': {'open': 1.0, 'close': 2.0}}
+    assert wo.fill_kr_from_official({}, today, kst(2026, 11, 27, 15, 20)) == [], 'still trading: no bar'
+    assert wo.fill_kr_from_official({}, today, kst(2026, 11, 27, 15, 45)) == [date(2026, 11, 27)], 'closed: today counts'
 
 
 def check_morning_issue() -> dict:
