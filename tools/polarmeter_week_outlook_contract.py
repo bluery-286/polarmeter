@@ -2,6 +2,8 @@
 """Contract for the week outlook (꽁치의 7일 예보): slots, bar dates, no look-ahead, carry-forward, public shape."""
 from __future__ import annotations
 
+import urllib.parse
+
 import math
 import random
 from copy import deepcopy
@@ -111,7 +113,7 @@ def check_kr_bar_from_naver() -> None:
     assert stuck['status'] != 'ok' and 'kr' not in stuck.get('markets', {}), stuck.get('waiting')
 
     def with_naver(url: str):
-        if 'm.stock.naver.com' in url:
+        if urllib.parse.urlsplit(url).hostname == 'm.stock.naver.com':
             return [{'localTradedAt': '2026-11-27', 'openPrice': '1', 'closePrice': '2'},      # today: never a bar
                     {'localTradedAt': '2026-11-26', 'openPrice': '101.5', 'closePrice': '103.0'},
                     {'localTradedAt': '2026-11-25', 'openPrice': '9', 'closePrice': '9'}]      # Yahoo row kept
