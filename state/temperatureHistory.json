@@ -115,22 +115,22 @@
    "usSettled": true
   },
   {
-   "asOf": "2026-12-02T06:16:11.354965Z",
+   "asOf": "2026-12-02T07:01:08.533437Z",
    "dateKst": "2026-12-02",
    "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-01T23:16:43.382938Z",
+   "krAsOf": "2026-12-02T07:01:08.533437Z",
    "krLabel": "중립 · 관망",
    "krScore": 54,
    "krSettled": true,
    "sessionType": "normal",
    "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-02T06:16:11.354965Z",
+   "usAsOf": "2026-12-02T07:01:08.533437Z",
    "usLabel": "온기 · 긍정 우위",
    "usScore": 61,
    "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-02T06:16:11.354965Z",
+ "updatedAt": "2026-12-02T07:01:08.533437Z",
  "version": "temperature-history-v1"
 }
