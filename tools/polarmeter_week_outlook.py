@@ -468,11 +468,39 @@ def load_model(path: Path | str = MODEL_PATH) -> dict[str, Any]:
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
-def fetch_book(fetch: Fetch) -> tuple[Book, list[tuple[int, float]]]:
+def fill_kr_from_official(kr: dict[date, Bar], official: Mapping[str, Mapping[str, Any]], today: date) -> list[date]:
+    """형 2026-12-03 "아침 예보는 내려서 시작한다는데 주간 예보는 오늘 미정": Yahoo's ^KS11 row for 12-02 came with a
+    null close, so the 06:50 issue waited on `kr_basis_bar_missing` all morning while the morning forecast (Naver) had
+    the close. A KR day Yahoo is missing is filled from Naver's official open/close (high/low from those two). Days
+    before today only, so a session still trading never becomes a bar; Yahoo rows are never replaced."""
+    filled = []
+    for text, row in official.items():
+        try:
+            day = date.fromisoformat(text)
+        except (TypeError, ValueError):
+            continue
+        close = row.get('close') if isinstance(row, Mapping) else None
+        if day >= today or day in kr or not isinstance(close, (int, float)) or not math.isfinite(close) or close <= 0:
+            continue
+        opened = row.get('open')
+        opened = float(opened) if isinstance(opened, (int, float)) and math.isfinite(opened) and opened > 0 else float(close)
+        kr[day] = (opened, max(opened, float(close)), min(opened, float(close)), float(close))
+        filled.append(day)
+    return sorted(filled)
+
+
+def fetch_book(fetch: Fetch, now: datetime | None = None) -> tuple[Book, list[tuple[int, float]]]:
     bars = {}
     for key, (symbol, kind) in SYMBOLS.items():
         url = YAHOO_URL.format(symbol=urllib.parse.quote(symbol, safe=''), range='2y', interval='1d')
         bars[key] = parse_daily(fetch(url), kind)
+    try:
+        import polarmeter_v3_inputs as inputs   # imported here: that module imports this one at load time
+        official = inputs.naver_kospi_prices(fetch(inputs.NAVER_DAILY_PRICE_URL.format(
+            market='KOSPI', size=inputs.NAVER_DAILY_PAGE_SIZE)))
+        fill_kr_from_official(bars['kr'], official, (now or datetime.now(timezone.utc)).astimezone(KST).date())
+    except Exception:   # Naver is a backup for a missing Yahoo row; without it the block waits as before
+        pass
     futures = parse_hourly(fetch(YAHOO_URL.format(symbol=urllib.parse.quote('ES=F', safe=''), range='1mo', interval='1h')))
     return Book(bars), futures
 
@@ -683,7 +711,7 @@ def apply_week_outlook(snapshot: dict[str, Any], previous_public: Mapping[str, A
         model = load_model()
         if model.get('modelVersion') != MODEL_VERSION:
             raise OutlookUnavailable('model_version_mismatch')
-        block = compute_block(previous_public, now, model, lambda: fetch_book(fetch or inputs.fetch_json))
+        block = compute_block(previous_public, now, model, lambda: fetch_book(fetch or inputs.fetch_json, now))
         assert_public_week_outlook(block)
     except Exception as error:   # the outlook layer must never stop a publish
         old = (previous_public or {}).get('weekOutlook')

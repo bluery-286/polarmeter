@@ -103,6 +103,29 @@ def check_no_lookahead() -> None:
     assert before[0] is not None and set(before[0]) == set(wo.KR_DIRECTION_FEATURES)
 
 
+def check_kr_bar_from_naver() -> None:
+    """형 2026-12-03: Yahoo's KOSPI row for the previous session has a null close; Naver's official close fills it."""
+    now = kst(2026, 11, 27, 6, 55)
+    missing = FakeYahoo(date(2026, 11, 25), date(2026, 11, 25), now)   # Yahoo has no 11-26 KOSPI bar
+    stuck = wo.apply_week_outlook({}, None, now, missing)['weekOutlook']
+    assert stuck['status'] != 'ok' and 'kr' not in stuck.get('markets', {}), stuck.get('waiting')
+
+    def with_naver(url: str):
+        if 'm.stock.naver.com' in url:
+            return [{'localTradedAt': '2026-11-27', 'openPrice': '1', 'closePrice': '2'},      # today: never a bar
+                    {'localTradedAt': '2026-11-26', 'openPrice': '101.5', 'closePrice': '103.0'},
+                    {'localTradedAt': '2026-11-25', 'openPrice': '9', 'closePrice': '9'}]      # Yahoo row kept
+        return missing(url)
+    block = wo.apply_week_outlook({}, None, now, with_naver)['weekOutlook']
+    assert block['markets']['kr']['basisSession'] == '2026-11-26', block.get('waiting')
+    assert 'kr' not in (block.get('waiting') or {}), block.get('waiting')
+    kr = {date(2026, 11, 25): (1.0, 1.0, 1.0, 1.0)}
+    assert wo.fill_kr_from_official(kr, {'2026-11-26': {'open': 101.5, 'close': 103.0}, '2026-11-25': {'open': 9, 'close': 9},
+                                         '2026-11-27': {'open': 1, 'close': 2}, '2026-11-24': {'open': None, 'close': None}},
+                                    date(2026, 11, 27)) == [date(2026, 11, 26)]
+    assert kr[date(2026, 11, 26)] == (101.5, 103.0, 101.5, 103.0) and kr[date(2026, 11, 25)] == (1.0, 1.0, 1.0, 1.0)
+
+
 def check_morning_issue() -> dict:
     now = kst(2026, 11, 27, 6, 55)
     yahoo = FakeYahoo(date(2026, 11, 26), date(2026, 11, 25), now)
@@ -254,6 +277,7 @@ def main() -> int:
     check_slots()
     check_bar_dates()
     check_no_lookahead()
+    check_kr_bar_from_naver()
     block = check_morning_issue()
     check_morning_after_us_session()
     check_carry_and_reissue(deepcopy(block))
