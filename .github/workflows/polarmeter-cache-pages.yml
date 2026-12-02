@@ -75,6 +75,14 @@ jobs:
               '20 20,21 * * 1-5',
               '5 21,22 * * 1-5',
           }
+          # Codex #88: the quarter-hour big-move checks build only when the cache is due within 5 minutes, so a
+          # normal 60-minute snapshot is not rebuilt 15 minutes early (the hourly :07 check keeps the 15-minute lead).
+          big_move_schedules = {
+              '12,27,42,57 0-6 * * 1-5',
+              '12,27,42,57 13-20 * * 1-5',
+          }
+          if event_schedule in big_move_schedules:
+              threshold = 5.0
           macro_watch_schedules = {
               '6,21,36,51 12,13,14 * * 1-5',
               '6,21,36,51 18,19 * * 1-5',
@@ -191,6 +199,7 @@ jobs:
           PYTHONPATH=tools python3 tools/polarmeter_news_live_big_move_20261201_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_news_monthly_tally_20261201_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_codex_review_20261201_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_codex_review_20261203_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_news_big_move_20261124_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_worker_error_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_data_history_contract.py
