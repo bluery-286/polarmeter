@@ -70,6 +70,8 @@ SCORED_FOR_MORNING = ('issued', 'open_scored', 'closed_scored')
 EVENING_PUSH_LISTED = True
 TITLE_EVENING = {'ko': '꽁치 저녁 브리핑 · 미국장', 'en': 'Ggongchi evening · US tonight'}
 EVENING_TITLE_SPLIT = '미국장, '
+EVENING_QUIET_KO = '오늘 밤은 출발 방향이 뚜렷하지 않아요'
+EVENING_QUIET_EN = 'No clear start tonight'
 
 TITLE_MORNING = {'ko': '꽁치 예보 · 오늘 한국장', 'en': 'Ggongchi forecast · Korea today'}
 TITLE_HIT = {'ko': '꽁치 예보 채점 · 적중', 'en': 'Ggongchi forecast result · Hit'}
@@ -348,10 +350,15 @@ def result_item(current: Mapping[str, Any], scorecard: Any, now: datetime) -> di
 
 
 def evening_copy(current: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]] | None:
-    """Lead = the card title after '미국장, ', then the futures start and the held count, longest that fits."""
+    """Lead = the card title after '미국장, ', then the futures start and the held count, longest that fits.
+
+    형 2026-12-03 "보내도록 바꿔" (마스 order-20261203-polsil-res-01): a night without a clear start is sent too, with
+    both futures numbers so the notification is worth reading without opening the app."""
     title = text_pair((current.get('copy') or {}).get('title'))
     inputs, stats = current.get('inputs') or {}, current.get('stats') or {}
     es_pct = cb.num(inputs.get('esPct'))
+    if current.get('call') == 'none':
+        return evening_quiet_copy(es_pct, cb.num(inputs.get('nqPct')))
     if title is None or EVENING_TITLE_SPLIT not in title[0] or es_pct is None:
         return None
     lead_ko = title[0].split(EVENING_TITLE_SPLIT, 1)[1].strip().rstrip('.')
@@ -368,14 +375,28 @@ def evening_copy(current: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, 
     return dict(TITLE_EVENING), pair(body_ko, body_en)
 
 
+def evening_quiet_copy(es_pct: float | None, nq_pct: float | None) -> tuple[dict[str, str], dict[str, str]] | None:
+    """A night without a clear start: the plain fact and the two futures moves (S&P alone when Nasdaq is missing)."""
+    if es_pct is None:
+        return None
+    es = eb.fmt_pct(es_pct)
+    nq = eb.fmt_pct(nq_pct) if nq_pct is not None else None
+    ko = ([f'{EVENING_QUIET_KO}. S&P 선물 {es} · 나스닥 선물 {nq}'] if nq else []) + [f'{EVENING_QUIET_KO}. S&P 선물 {es}']
+    en = ([f'{EVENING_QUIET_EN}: S&P futures {es}, Nasdaq futures {nq}'] if nq else []) + [f'{EVENING_QUIET_EN}: S&P futures {es}']
+    body_ko, body_en = fit(ko, LIMIT_BODY_KO), fit(en, LIMIT_BODY_EN)
+    if not body_ko or not body_en:
+        return None
+    return dict(TITLE_EVENING), pair(body_ko, body_en)
+
+
 def evening_item(snapshot: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
-    """Tonight's brief on a night with a clear start (up/down), sent when it is made, dropped at the US open."""
+    """Tonight's brief (up, down, or no clear start since 2026-12-03), sent when it is made, dropped at the US open."""
     block = snapshot.get('eveningBrief')
     if not isinstance(block, Mapping) or block.get('status') != 'ok':
         return None
     current = block.get('current')
     if not isinstance(current, Mapping) or current.get('origin') != 'live' or current.get('state') != 'issued' \
-            or current.get('call') not in ('up', 'down') or not current.get('issuedAt'):
+            or current.get('call') not in ('up', 'down', 'none') or not current.get('issuedAt'):
         return None
     try:
         day = date.fromisoformat(str(current.get('targetSession')))
@@ -387,7 +408,7 @@ def evening_item(snapshot: Mapping[str, Any], now: datetime) -> dict[str, Any] |
     texts = evening_copy(current)
     if texts is None:
         return None
-    return {'id': f'us_evening:{day.isoformat()}', 'kind': 'us_evening', 'hasCall': True,
+    return {'id': f'us_evening:{day.isoformat()}', 'kind': 'us_evening', 'hasCall': current.get('call') != 'none',
             'topics': [f'kr_us_evening_{lang}' for lang in LANGS], 'sendAfter': current['issuedAt'],
             'expireAt': mf.iso_utc(expire_at), 'title': texts[0], 'body': texts[1],
             'open': {'screen': 'home', 'focus': 'evening', 'targetSession': day.isoformat()}}
