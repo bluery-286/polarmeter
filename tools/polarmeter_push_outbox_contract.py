@@ -555,7 +555,20 @@ def check_evening_prepared_not_listed() -> None:
     assert po.evening_item(snap, datetime.fromisoformat('2026-11-10T14:30:00+00:00')) is None, 'dropped at the US open'
     quiet = deepcopy(block)
     quiet['current']['call'] = 'none'
-    assert po.evening_item({'eveningBrief': quiet}, issued) is None, 'no notification on a night without a clear start'
+    quiet['current']['inputs'] = {**(quiet['current'].get('inputs') or {}), 'esPct': -0.06, 'nqPct': -0.71}
+    calm = po.evening_item({'eveningBrief': quiet}, issued)   # 형 2026-12-03: a night without a clear start is sent too
+    assert calm and not po.item_problems(calm), (calm, calm and po.item_problems(calm))
+    assert calm['hasCall'] is False and calm['topics'] == ['kr_us_evening_ko', 'kr_us_evening_en']
+    assert calm['title'] == po.TITLE_EVENING, calm['title']
+    assert calm['body']['ko'] == '오늘 밤은 출발 방향이 뚜렷하지 않아요. S&P 선물 −0.06% · 나스닥 선물 −0.71%', calm['body']
+    assert calm['body']['en'] == 'No clear start tonight: S&P futures −0.06%, Nasdaq futures −0.71%', calm['body']
+    po.assert_public_push_outbox({**po.empty_block(issued), 'items': [calm]})
+    no_nq = deepcopy(quiet)
+    no_nq['current']['inputs'].pop('nqPct')
+    assert po.evening_item({'eveningBrief': no_nq}, issued)['body']['ko'].endswith('S&P 선물 −0.06%')
+    no_es = deepcopy(quiet)
+    no_es['current']['inputs'].pop('esPct')
+    assert po.evening_item({'eveningBrief': no_es}, issued) is None, 'no S&P number, no notification'
     po.EVENING_PUSH_LISTED = True
     try:
         assert ids(po.build_items(snap, issued)) == ['us_evening:2026-11-10']
