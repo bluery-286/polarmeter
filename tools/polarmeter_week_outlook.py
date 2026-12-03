@@ -517,9 +517,50 @@ def previous_entry(previous_public: Mapping[str, Any] | None, market: str) -> di
     return dict(entry) if isinstance(entry, Mapping) and entry.get('target') and entry.get('slot') else None
 
 
+# 형 2026-12-03 "아침 예보 따르기": the 06:50 Korea issue says the same as the 08:05 morning forecast (that card is the
+# original of the "today" cell, ALGORITHM.md). Until the morning forecast for the day is issued the 06:50 entry waits;
+# from MORNING_WAIT_UNTIL on, or when the morning card gives no forecast, the outlook model speaks for itself.
+MORNING_WAIT_UNTIL = time(8, 30)
+CLEAR_HIT_PCT = 80.0   # the app's 뚜렷함 starts at 8 in 10
+
+
+def morning_calls(morning: Any, target: date) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """(open, close) calls taken from the issued morning forecast for `target`, or None when there is none to follow."""
+    current = morning.get('current') if isinstance(morning, Mapping) and morning.get('status') == 'ok' else None
+    if not isinstance(current, Mapping) or current.get('targetSession') != target.isoformat() \
+            or current.get('origin') != 'live' or current.get('state') not in ('issued', 'open_scored', 'closed_scored') \
+            or current.get('paused') or current.get('noForecastReason'):
+        return None
+    predicted, analog = current.get('predicted') or {}, current.get('analog') or {}
+    days = analog.get('days')
+    if not isinstance(predicted, Mapping) or not isinstance(days, int) or days <= 0:
+        return None
+    out = []
+    for kind, same_key, pct_key in (('openCall', 'openSame', 'openPct'), ('closeCall', 'closeSame', 'closePct')):
+        side, same, pct = predicted.get(kind), analog.get(same_key), predicted.get(pct_key)
+        lean = 'up' if isinstance(pct, (int, float)) and pct > 0 else 'down' if isinstance(pct, (int, float)) and pct < 0 else None
+        if side in ('up', 'down') and isinstance(same, int):
+            hit = round(same / days * 100, 1)
+            out.append({'call': side, 'tier': 'clear' if hit >= CLEAR_HIT_PCT else 'lean', 'lean': side,
+                        'basis': 'morning_forecast', 'hitPct': hit, 'sampleDays': days})
+        elif side in (None, 'none'):
+            out.append({'call': 'none', 'tier': 'none', 'lean': lean, 'basis': 'morning_forecast', 'hitPct': None,
+                        'sampleDays': days})
+        else:
+            return None
+    return out[0], out[1]
+
+
+def _morning_gives_none(morning: Any, target: date) -> bool:
+    """The morning card for `target` is out and says on purpose that there is no forecast (holiday, pause)."""
+    current = morning.get('current') if isinstance(morning, Mapping) else None
+    return isinstance(current, Mapping) and current.get('targetSession') == target.isoformat() \
+        and bool(current.get('paused') or current.get('noForecastReason'))
+
+
 def compute_block(previous_public: Mapping[str, Any] | None, now: datetime, model: Mapping[str, Any],
-                  load: Callable[[], tuple[Book, list[tuple[int, float]]]]) -> dict[str, Any]:
-    block, book, fresh = _compute_markets(previous_public, now, model, load)
+                  load: Callable[[], tuple[Book, list[tuple[int, float]]]], morning: Any = None) -> dict[str, Any]:
+    block, book, fresh = _compute_markets(previous_public, now, model, load, morning)
     old = (previous_public or {}).get('weekOutlook')
     old_track = old.get('track') if isinstance(old, Mapping) else None
     old_regime = old.get('regime') if isinstance(old, Mapping) else None
@@ -529,7 +570,7 @@ def compute_block(previous_public: Mapping[str, Any] | None, now: datetime, mode
 
 
 def _compute_markets(previous_public: Mapping[str, Any] | None, now: datetime, model: Mapping[str, Any],
-                     load: Callable[[], tuple[Book, list[tuple[int, float]]]]
+                     load: Callable[[], tuple[Book, list[tuple[int, float]]]], morning: Any = None
                      ) -> tuple[dict[str, Any], Book | None, set[str]]:
     """Recompute only the markets whose (target, slot) changed; `load` is called at most once and only then."""
     wanted = {'kr': kr_slot(now), 'us': us_slot(now)}
@@ -542,11 +583,19 @@ def _compute_markets(previous_public: Mapping[str, Any] | None, now: datetime, m
         if old and old['target'] == target.isoformat() and old['slot'] == slot:
             markets[market] = old
             continue
+        follow = morning_calls(morning, target) if market == 'kr' and slot == '0650' else None
         try:
+            if market == 'kr' and slot == '0650' and follow is None and isinstance(morning, Mapping) \
+                    and now.astimezone(KST).time() < MORNING_WAIT_UNTIL \
+                    and not _morning_gives_none(morning, target):
+                raise OutlookUnavailable('morning_forecast_pending')
             if data is None:
                 data = load()
             build = kr_entry if market == 'kr' else us_entry
-            markets[market] = build(target, slot, data[0], data[1], model, now)
+            entry = build(target, slot, data[0], data[1], model, now)
+            if follow is not None and entry.get('open') is not None and entry['open'].get('basis') != 'us_closed':
+                entry['open'], entry['close'] = follow
+            markets[market] = entry
             fresh.add(market)
         except OutlookUnavailable as error:
             # Not ready yet (a bar has not arrived): keep what was issued and try again on the next run.
@@ -715,7 +764,8 @@ def apply_week_outlook(snapshot: dict[str, Any], previous_public: Mapping[str, A
         model = load_model()
         if model.get('modelVersion') != MODEL_VERSION:
             raise OutlookUnavailable('model_version_mismatch')
-        block = compute_block(previous_public, now, model, lambda: fetch_book(fetch or inputs.fetch_json, now))
+        block = compute_block(previous_public, now, model, lambda: fetch_book(fetch or inputs.fetch_json, now),
+                              snapshot.get('morningForecast'))
         assert_public_week_outlook(block)
     except Exception as error:   # the outlook layer must never stop a publish
         old = (previous_public or {}).get('weekOutlook')
