@@ -131,10 +131,11 @@ def check_kr_bar_from_naver() -> None:
     assert wo.fill_kr_from_official({}, today, kst(2026, 11, 27, 15, 45)) == [date(2026, 11, 27)], 'closed: today counts'
 
 
-def morning_block(target: str, open_call: str, close_call: str, **extra) -> dict:
+def morning_block(target: str, open_call: str, close_call: str, close_same: int = 32, **extra) -> dict:
+    analog = None if open_call == 'none' else {'days': 42, 'openSame': 38, 'closeSame': close_same}   # as analog_record
     current = {'targetSession': target, 'origin': 'live', 'state': 'issued', 'noForecastReason': None,
                'predicted': {'openPct': -0.64, 'closePct': -0.96, 'openCall': open_call, 'closeCall': close_call},
-               'analog': {'days': 42, 'openSame': 38, 'closeSame': 32}, **extra}
+               'analog': analog, **extra}
     return {'status': 'ok', 'current': current}
 
 
@@ -146,12 +147,21 @@ def check_today_follows_morning() -> None:
     kr = follow['weekOutlook']['markets']['kr']
     assert kr['slot'] == '0650' and kr['open']['call'] == 'down' and kr['open']['basis'] == 'morning_forecast', kr['open']
     assert kr['open']['tier'] == 'clear' and kr['open']['hitPct'] == 90.5, kr['open']          # 38 of 42
-    assert kr['close']['call'] == 'down' and kr['close']['tier'] == 'lean' and kr['close']['hitPct'] == 76.2, kr['close']
+    # 32 of 42 = 76.2 reads 뚜렷함 in the app (rounds to 8 in 10), so the tier says clear too
+    assert kr['close']['call'] == 'down' and kr['close']['tier'] == 'clear' and kr['close']['hitPct'] == 76.2, kr['close']
     issue = follow['weekOutlook']['track']['rows'][0]['issues'][-1]
-    assert issue['open'] == 'down:clear' and issue['close'] == 'down:lean', 'the ledger keeps what was shown'
-    quiet = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-25', 'none', 'none')}, None, now, yahoo)
+    assert issue['open'] == 'down:clear' and issue['close'] == 'down:clear', 'the ledger keeps what was shown'
+    lean = wo.morning_calls(morning_block('2026-11-25', 'down', 'down', close_same=30), date(2026, 11, 25))[1]
+    assert lean['tier'] == 'lean' and lean['hitPct'] == 71.4, lean                                # 30 of 42
+    # Codex review on #92: a close call against the open call is scored on the other closes
+    flip = wo.morning_calls(morning_block('2026-11-25', 'down', 'up', close_same=12), date(2026, 11, 25))[1]
+    assert flip['call'] == 'up' and flip['hitPct'] == 71.4 and flip['tier'] == 'lean', flip       # 42 - 12 = 30
+    # Codex review on #92: a no-call morning has no analog sample and is still followed, not waited on
+    quiet = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-25', 'none', 'down')}, None, now, yahoo)
+    assert 'kr' not in (quiet['weekOutlook'].get('waiting') or {}), quiet['weekOutlook'].get('waiting')
     kr = quiet['weekOutlook']['markets']['kr']
     assert kr['open']['call'] == 'none' and kr['open']['lean'] == 'down' and kr['open']['hitPct'] is None, kr['open']
+    assert kr['open']['basis'] == kr['close']['basis'] == 'morning_forecast' and kr['close']['call'] == 'none', kr['close']
     # before the morning card is out the 06:50 entry waits, keeping last night's
     pending = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-24', 'up', 'up')}, None, now, yahoo)
     assert pending['weekOutlook']['waiting'].get('kr') == 'morning_forecast_pending', pending['weekOutlook'].get('waiting')
