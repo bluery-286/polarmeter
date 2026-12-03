@@ -115,10 +115,10 @@
    "usSettled": true
   },
   {
-   "asOf": "2026-12-03T20:16:40.872357Z",
+   "asOf": "2026-12-03T20:31:39.437613Z",
    "dateKst": "2026-12-04",
    "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-03T20:16:40.872357Z",
+   "krAsOf": "2026-12-03T20:31:39.437613Z",
    "krLabel": "온기 · 긍정 우위",
    "krScore": 65,
    "krSettled": true,
@@ -131,6 +131,6 @@
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-03T20:16:40.872357Z",
+ "updatedAt": "2026-12-03T20:31:39.437613Z",
  "version": "temperature-history-v1"
 }
