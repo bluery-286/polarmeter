@@ -1188,7 +1188,7 @@
   },
   {
    "date": "2026-12-03",
-   "fetchedAt": "2026-12-03T18:47:29.556755Z",
+   "fetchedAt": "2026-12-03T19:02:45.212379Z",
    "kosdaq": {
     "foreign": 1890.0,
     "institution": 1569.0,
@@ -1206,6 +1206,6 @@
  "sourceLabel": "네이버 증권 (지연)",
  "status": "ok",
  "unit": "KRW_100M",
- "updatedAt": "2026-12-03T18:47:29.556755Z",
+ "updatedAt": "2026-12-03T19:02:45.212379Z",
  "version": "investor-flows-v1"
 }
