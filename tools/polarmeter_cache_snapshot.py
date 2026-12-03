@@ -1595,6 +1595,111 @@ def drop_news_contradicted_by_live(news: dict[str, Any], signals: dict[str, dict
     return dropped
 
 
+# 2026-12-01 12:25 KST: KOSPI +3.2% but the top three cards were an Iran-oil card, a WTI card and the US close.
+# The KOSPI rally reports ("코스피, 반도체 투톱 훈풍에 5370선…(종합)", "코스피, 장중 상승폭 확대해 2%대 강세")
+# name no "급등" and no "2.x% 상승", so the probe never marked them critical. Headline wording is not
+# reliable; the live index is. When a market's index moves LIVE_BIG_MOVE_NEWS_PCT or more and no fresh story
+# of that move is in the top three, the freshest report of it leads the page.
+LIVE_BIG_MOVE_NEWS_PCT = 2.0
+LIVE_BIG_MOVE_NEWS_MAX_AGE_HOURS = 6
+LIVE_BIG_MOVE_SPLIT_PCT = 1.0
+KR_INDEX_NOUN = r'(?:코스피|코스닥|\bKOSPI\b|\bKOSDAQ\b)'
+INDEX_MOVE_NOT_TODAY = r'\?|[가-힣]까(?![가-힣])|할\s*수\s*(?:도|있)|올까|일까|전망|예상|내일|다음\s*주|듯|가능성|이번\s*주|주간|지난주|지난달|\d+\s*월\s*(?:한\s*달|중)|누적|연초|잔인했던'
+MARKET_WRAP_ISSUES = {'kr': 'issue:kr_market_flow', 'us': 'issue:us_index_market_wrap'}
+
+
+# "코스피 5300선 회복", "5200선 탈환" report a rise without the word 상승; "…선 붕괴" a fall.
+LIFT_INDEX_UP = r'(?:' + US_INDEX_UP + r'|회복|탈환)'
+LIFT_INDEX_DOWN = r'(?:' + US_INDEX_DOWN + r'|붕괴|내줘|무너)'
+LIFT_FADING = re.compile(r'(?:상승|오름|하락|내림)\s*폭\s*(?:축소|반납|줄|만회)|(?:상승|하락)분\s*(?:반납|만회)|상승\s*탄력\s*둔화')
+
+
+def news_index_direction(noun: str, text: str) -> str | None:
+    # The market watch reads 24 characters after the index name ("코스피, 외국인 '사자'에 2%대 상승").
+    # A move that is fading ("상승폭 축소", "상승분 반납") does not report the day's direction.
+    if LIFT_FADING.search(text):
+        return None
+    # Codex #87: "코스피 보합 속 삼성전자 5% 상승" - the stock rose, not the index. The span after the index name
+    # stops at a flat/contrast clause so a constituent's move cannot set the index direction.
+    # Codex #88: "코스피는 보합, 코스닥 3% 하락" - only the flat index's clause is dropped; the other index still counts.
+    text = re.sub(noun + r'\s*(?:지수\s*)?(?:는|은|이|가)?\s*보합', ' ', text, flags=re.I)
+    span = r'(?:(?!보합|속\s|가운데|반면|와\s*달리|과\s*달리|에도\s)[^\n…]){0,24}?'
+    down = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_DOWN, text, re.I)
+    up = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_UP, text, re.I)
+    if down and not up:
+        return 'down'
+    if up and not down:
+        return 'up'
+    return None
+
+
+def lift_news_for_live_big_move(news: dict[str, Any], signals: dict[str, dict[str, Any]], now: datetime | None = None) -> int:
+    items = news.get('items')
+    if not isinstance(items, list) or not items:
+        return 0
+    now = now or datetime.now(timezone.utc)
+
+    def live_pct(key: str) -> float | None:
+        signal = signals.get(key) or {}
+        if signal.get('status') != 'ok':
+            return None
+        pct = as_float(signal.get('changePct'))
+        return pct if pct is not None and math.isfinite(pct) else None
+
+    def fresh(item: dict[str, Any]) -> datetime | None:
+        published = parse_utc_datetime(item.get('publishedAt'))
+        if published is None:
+            return None
+        age = (now - published).total_seconds()
+        return published if -600 <= age <= LIVE_BIG_MOVE_NEWS_MAX_AGE_HOURS * 3600 else None
+
+    lifted: list[dict[str, Any]] = []
+    for market, keys, noun in (('kr', ('kospi', 'kosdaq'), KR_INDEX_NOUN), ('us', ('sp500', 'nasdaq100'), US_INDEX_NOUN)):
+        moves = [pct for pct in (live_pct(key) for key in keys) if pct is not None]
+        if not moves:
+            continue
+        big = max(moves, key=abs)
+        if abs(big) < LIVE_BIG_MOVE_NEWS_PCT:
+            continue
+        # Paired indices moving clearly apart (KOSPI +3%, KOSDAQ -4%): one direction word cannot tell which
+        # index a headline means, so nothing is lifted.
+        if any(pct * big < 0 and abs(pct) >= LIVE_BIG_MOVE_SPLIT_PCT for pct in moves):
+            continue
+        want = 'up' if big > 0 else 'down'
+        best: tuple[tuple[bool, datetime], dict[str, Any]] | None = None
+        covered = False
+        for rank, item in enumerate(items):
+            text = ' '.join(str(item.get(field) or '') for field in ('displayHeadline', 'headline', 'originalHeadline'))
+            published = fresh(item)
+            if published is None or not re.search(noun, text, re.I) or re.search(INDEX_MOVE_NOT_TODAY, text):
+                continue
+            direction = news_index_direction(noun, text)
+            wrap = item.get('issueClusterKey') == MARKET_WRAP_ISSUES[market]
+            # Only a story that says the same direction: a wrap without a direction word may be the morning
+            # report of the other way ("상승 출발" before an afternoon crash).
+            if direction != want:
+                continue
+            if rank < 3 and direction == want:
+                covered = True
+                break
+            key = (wrap, published)
+            if best is None or key > best[0]:
+                best = (key, item)
+        # One "코스피·나스닥 동반 급등" story can be the pick for both markets: it is lifted once.
+        if not covered and best is not None and not any(best[1] is other for other in lifted):
+            lifted.append(best[1])
+    if not lifted:
+        return 0
+    for item in lifted:
+        if not item.get('critical'):
+            item['critical'] = True
+            item['priorityTier'] = 'CRITICAL'
+            item['criticalReason'] = 'large_market_move'
+        item['selectionNote'] = 'live_index_big_move'
+    news['items'] = lifted + [item for item in items if not any(item is other for other in lifted)]
+    return len(lifted)
+
+
 def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = None, last_good: dict[str, Any] | None = None) -> dict[str, Any]:
     providers = provider_items(probe)
     signals = {
@@ -1604,6 +1709,7 @@ def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = No
     corroborate_large_moves(signals)
     news = cached_news(news_probe)
     drop_news_contradicted_by_live(news, signals)
+    lift_news_for_live_big_move(news, signals)
     ok_count = sum(1 for item in signals.values() if item['status'] in {'ok', 'stale'})
     quality = data_quality(signals)
     status = 'ok' if quality['normalTemperatureAllowed'] else ('partial' if ok_count else 'needs_keys')

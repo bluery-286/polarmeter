@@ -50,7 +50,8 @@ SUSPECT_ABS_PCT = 8.0
 STATES = ('pending', 'issued', 'scored', 'rest', 'void')
 CALLS = ('up', 'down', 'none')
 OUTCOMES = ('held', 'flat', 'flipped')
-REST_REASONS = ('fomc', 'futures_roll', 'missed_window', 'data_unavailable', 'inputs_suspect', 'us_holiday')
+REST_REASONS = ('fomc', 'futures_roll', 'missed_window', 'data_unavailable', 'inputs_suspect', 'us_holiday',
+                'after_us_holiday')
 PHASES = ('evening', 'us_open', 'scored', 'off')
 ROW_KEYS = ('targetSession', 'prevSession', 'origin', 'state', 'issuedAt', 'restReason', 'call',
             'inputs', 'stats', 'actual', 'outcome')
@@ -301,6 +302,10 @@ def decide(row: dict[str, Any], data: Mapping[str, Any], at: datetime, model: Ma
         return make_rest(row, reason)
     inputs = inputs_at(data, row['prevSession'], at)
     if inputs.get('esPct') is None:
+        # 2026-11-30 (형 "지금 고쳐"): 11-27(추수감사절 다음 날) 밤에는 선물이 미국장 열릴 때까지 멈춰 시세가 아예 없었다.
+        # 오류처럼 보이는 '시세를 받지 못해'가 아니라 휴장 다음 날이라 쉰다고 알린다.
+        if holiday_between(row['prevSession'], row['targetSession']):
+            return make_rest(row, 'after_us_holiday')
         return make_rest(row, 'data_unavailable')
     if any(v is not None and abs(v) > SUSPECT_ABS_PCT for v in inputs.values()):
         return make_rest(row, 'inputs_suspect')
@@ -447,6 +452,27 @@ def us_holiday_on(day: date) -> tuple[str, str] | None:
     return HOLIDAY_NAMES.get(name, (name or '미국 공휴일', name or 'US holiday'))
 
 
+def holiday_between(prev: str, target: str) -> tuple[str, str] | None:
+    """(ko, en) name of a US weekday holiday strictly between two sessions (the day after a holiday), else None."""
+    day = date.fromisoformat(prev) + timedelta(days=1)
+    end = date.fromisoformat(target)
+    while day < end:
+        name = us_holiday_on(day)
+        if name:
+            return name
+        day += timedelta(days=1)
+    return None
+
+
+def after_holiday_copy(row: Mapping[str, Any]) -> dict[str, Any]:
+    name_ko, name_en = holiday_between(row['prevSession'], row['targetSession']) or ('미국 공휴일', 'US holiday')
+    return {'events': [],
+            'title': {'ko': f'{name_ko} 휴장 다음 날이라 오늘 밤은 쉬어요', 'en': f'Day after {name_en}: no read tonight'},
+            # Codex #83: a missing Yahoo bar only says the quote is unavailable, not that futures trading is paused.
+            'note': {'ko': '휴장 다음 날이라 출발 방향을 볼 선물 시세를 받지 못했어요. 미국장이 열리면 다시 볼게요.',
+                     'en': 'The day after the holiday, no usable futures quote came in to read the overnight move. We will check again at the US open.'}}
+
+
 def holiday_evening(now: datetime) -> date | None:
     """The US holiday whose evening card is up now: from 21:00 KST that day to 16:00 KST the next day."""
     local = now.astimezone(KST)
@@ -482,6 +508,8 @@ def holiday_copy(row: Mapping[str, Any]) -> dict[str, Any]:
 def build_copy(row: Mapping[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
     if row.get('restReason') == 'us_holiday':
         return holiday_copy(row)
+    if row.get('restReason') == 'after_us_holiday':
+        return after_holiday_copy(row)
     copy: dict[str, Any] = {'events': events}
     if row['state'] == 'rest':
         ko, en, why_ko, why_en = REST_COPY.get(row.get('restReason') or '', REST_COPY['data_unavailable'])

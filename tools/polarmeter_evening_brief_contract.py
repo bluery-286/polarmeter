@@ -176,6 +176,18 @@ def check_us_holiday_notice() -> None:
     assert weekend['current']['restReason'] != 'us_holiday', 'weekends get no notice'
     assert eb.us_holiday_on(date(2026, 12, 25)) == ('크리스마스', 'Christmas')
     assert eb.us_holiday_on(date(2026, 11, 27)) is None
+    # 2026-11-30: the evening after Thanksgiving had no futures bars at all (paused until the US open).
+    # It rests as 'after_us_holiday' with a holiday explanation, not the error-looking 'data_unavailable'.
+    after = eb.decide(eb.new_row('2026-11-27', '2026-11-25', 'live'), {'futures': {'esPct': [], 'nqPct': []}},
+                      datetime(2026, 11, 27, 12, 10, tzinfo=timezone.utc), MODEL, None)
+    assert after['state'] == 'rest' and after['restReason'] == 'after_us_holiday'
+    c = eb.build_copy(after, [])
+    assert c['title']['ko'] == '추수감사절 휴장 다음 날이라 오늘 밤은 쉬어요' and 'Thanksgiving' in c['title']['en']
+    plain = eb.decide(eb.new_row('2026-12-02', '2026-12-01', 'live'), {'futures': {'esPct': [], 'nqPct': []}},
+                      datetime(2026, 12, 2, 12, 10, tzinfo=timezone.utc), MODEL, None)
+    assert plain['restReason'] == 'data_unavailable', 'no holiday in between: still data_unavailable'
+    assert eb.holiday_between('2026-11-25', '2026-11-27') == ('추수감사절', 'Thanksgiving')
+    assert eb.holiday_between('2026-11-27', '2026-11-30') is None, 'a weekend is not a holiday'
 
 
 def check_unavailable_keeps_ledger() -> None:

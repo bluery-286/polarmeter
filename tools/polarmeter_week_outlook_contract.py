@@ -2,6 +2,8 @@
 """Contract for the week outlook (꽁치의 7일 예보): slots, bar dates, no look-ahead, carry-forward, public shape."""
 from __future__ import annotations
 
+import urllib.parse
+
 import math
 import random
 from copy import deepcopy
@@ -101,6 +103,78 @@ def check_no_lookahead() -> None:
     assert before == (wo.kr_direction_features(after_book, day), wo.swing_features(after_book, 'kr', day)), \
         'a forecast for a day must not move when that day or later days change'
     assert before[0] is not None and set(before[0]) == set(wo.KR_DIRECTION_FEATURES)
+
+
+def check_kr_bar_from_naver() -> None:
+    """형 2026-12-03: Yahoo's KOSPI row for the previous session has a null close; Naver's official close fills it."""
+    now = kst(2026, 11, 27, 6, 55)
+    missing = FakeYahoo(date(2026, 11, 25), date(2026, 11, 25), now)   # Yahoo has no 11-26 KOSPI bar
+    stuck = wo.apply_week_outlook({}, None, now, missing)['weekOutlook']
+    assert stuck['status'] != 'ok' and 'kr' not in stuck.get('markets', {}), stuck.get('waiting')
+
+    def with_naver(url: str):
+        if urllib.parse.urlsplit(url).hostname == 'm.stock.naver.com':
+            return [{'localTradedAt': '2026-11-27', 'openPrice': '1', 'closePrice': '2'},      # today: never a bar
+                    {'localTradedAt': '2026-11-26', 'openPrice': '101.5', 'closePrice': '103.0'},
+                    {'localTradedAt': '2026-11-25', 'openPrice': '9', 'closePrice': '9'}]      # Yahoo row kept
+        return missing(url)
+    block = wo.apply_week_outlook({}, None, now, with_naver)['weekOutlook']
+    assert block['markets']['kr']['basisSession'] == '2026-11-26', block.get('waiting')
+    assert 'kr' not in (block.get('waiting') or {}), block.get('waiting')
+    kr = {date(2026, 11, 25): (1.0, 1.0, 1.0, 1.0)}
+    assert wo.fill_kr_from_official(kr, {'2026-11-26': {'open': 101.5, 'close': 103.0}, '2026-11-25': {'open': 9, 'close': 9},
+                                         '2026-11-27': {'open': 1, 'close': 2}, '2026-11-24': {'open': None, 'close': None}},
+                                    kst(2026, 11, 27, 6, 55)) == [date(2026, 11, 26)]
+    assert kr[date(2026, 11, 26)] == (101.5, 103.0, 101.5, 103.0) and kr[date(2026, 11, 25)] == (1.0, 1.0, 1.0, 1.0)
+    today = {'2026-11-27': {'open': 1.0, 'close': 2.0}}
+    assert wo.fill_kr_from_official({}, today, kst(2026, 11, 27, 15, 20)) == [], 'still trading: no bar'
+    assert wo.fill_kr_from_official({}, today, kst(2026, 11, 27, 15, 45)) == [date(2026, 11, 27)], 'closed: today counts'
+
+
+def morning_block(target: str, open_call: str, close_call: str, close_same: int = 32, **extra) -> dict:
+    analog = None if open_call == 'none' else {'days': 42, 'openSame': 38, 'closeSame': close_same}   # as analog_record
+    current = {'targetSession': target, 'origin': 'live', 'state': 'issued', 'noForecastReason': None,
+               'predicted': {'openPct': -0.64, 'closePct': -0.96, 'openCall': open_call, 'closeCall': close_call},
+               'analog': analog, **extra}
+    return {'status': 'ok', 'current': current}
+
+
+def check_today_follows_morning() -> None:
+    """형 2026-12-03 "아침 예보 따르기": the 06:50 Korea entry says what the morning forecast says."""
+    now = kst(2026, 11, 25, 6, 55)
+    yahoo = FakeYahoo(date(2026, 11, 24), date(2026, 11, 24), now)
+    follow = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-25', 'down', 'down')}, None, now, yahoo)
+    kr = follow['weekOutlook']['markets']['kr']
+    assert kr['slot'] == '0650' and kr['open']['call'] == 'down' and kr['open']['basis'] == 'morning_forecast', kr['open']
+    assert kr['open']['tier'] == 'clear' and kr['open']['hitPct'] == 90.5, kr['open']          # 38 of 42
+    # 32 of 42 = 76.2 reads 뚜렷함 in the app (rounds to 8 in 10), so the tier says clear too
+    assert kr['close']['call'] == 'down' and kr['close']['tier'] == 'clear' and kr['close']['hitPct'] == 76.2, kr['close']
+    issue = follow['weekOutlook']['track']['rows'][0]['issues'][-1]
+    assert issue['open'] == 'down:clear' and issue['close'] == 'down:clear', 'the ledger keeps what was shown'
+    lean = wo.morning_calls(morning_block('2026-11-25', 'down', 'down', close_same=30), date(2026, 11, 25))[1]
+    assert lean['tier'] == 'lean' and lean['hitPct'] == 71.4, lean                                # 30 of 42
+    # Codex review on #92: a close call against the open call is scored on the other closes
+    flip = wo.morning_calls(morning_block('2026-11-25', 'down', 'up', close_same=12), date(2026, 11, 25))[1]
+    assert flip['call'] == 'up' and flip['hitPct'] == 71.4 and flip['tier'] == 'lean', flip       # 42 - 12 = 30
+    # Codex review on #92: a no-call morning has no analog sample and is still followed, not waited on
+    quiet = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-25', 'none', 'down')}, None, now, yahoo)
+    assert 'kr' not in (quiet['weekOutlook'].get('waiting') or {}), quiet['weekOutlook'].get('waiting')
+    kr = quiet['weekOutlook']['markets']['kr']
+    assert kr['open']['call'] == 'none' and kr['open']['lean'] == 'down' and kr['open']['hitPct'] is None, kr['open']
+    assert kr['open']['basis'] == kr['close']['basis'] == 'morning_forecast' and kr['close']['call'] == 'none', kr['close']
+    # before the morning card is out the 06:50 entry waits, keeping last night's
+    pending = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-24', 'up', 'up')}, None, now, yahoo)
+    assert pending['weekOutlook']['waiting'].get('kr') == 'morning_forecast_pending', pending['weekOutlook'].get('waiting')
+    # no morning card by 08:30, or one that gives no forecast on purpose: the model speaks for itself
+    late = kst(2026, 11, 25, 8, 35)
+    alone = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-24', 'up', 'up')}, None, late,
+                                  FakeYahoo(date(2026, 11, 24), date(2026, 11, 24), late))['weekOutlook']['markets']['kr']
+    assert alone['slot'] == '0650' and alone['open']['basis'] == 'us_session', alone['open']
+    paused = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-25', 'up', 'up', paused=True)}, None, now,
+                                   yahoo)['weekOutlook']['markets']['kr']
+    assert paused['open']['basis'] == 'us_session', paused['open']
+    # 09:05 keeps its own reading of the real open
+    assert wo.morning_calls(morning_block('2026-11-25', 'up', 'none'), date(2026, 11, 26)) is None
 
 
 def check_morning_issue() -> dict:
@@ -254,6 +328,8 @@ def main() -> int:
     check_slots()
     check_bar_dates()
     check_no_lookahead()
+    check_kr_bar_from_naver()
+    check_today_follows_morning()
     block = check_morning_issue()
     check_morning_after_us_session()
     check_carry_and_reissue(deepcopy(block))

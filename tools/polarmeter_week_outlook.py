@@ -43,6 +43,7 @@ import json
 import polarmeter_market_calendar as cal
 
 KST, NY = cal.KST_ZONE, cal.NY_ZONE
+KR_BAR_FINAL = time(15, 40)   # Naver's official KOSPI close is final by then
 SCHEMA_VERSION = 'polarmeter-week-outlook-v1'
 MODEL_VERSION = 'week-outlook-v1'
 MODEL_PATH = Path(__file__).with_name('polarmeter_week_outlook_model.json')
@@ -468,11 +469,42 @@ def load_model(path: Path | str = MODEL_PATH) -> dict[str, Any]:
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
-def fetch_book(fetch: Fetch) -> tuple[Book, list[tuple[int, float]]]:
+def fill_kr_from_official(kr: dict[date, Bar], official: Mapping[str, Mapping[str, Any]], now: datetime) -> list[date]:
+    """형 2026-12-03 "아침 예보는 내려서 시작한다는데 주간 예보는 오늘 미정": Yahoo's ^KS11 row for 12-02 came with a
+    null close, so the 06:50 issue waited on `kr_basis_bar_missing` all morning while the morning forecast (Naver) had
+    the close. A KR day Yahoo is missing is filled from Naver's official open/close (high/low from those two). Only
+    finished sessions: days before today, and today from 15:40 KST (Codex #91: the close and 21:10 slots need today's
+    bar). A session still trading never becomes a bar; Yahoo rows are never replaced."""
+    local = now.astimezone(KST)
+    last = local.date() if local.time() >= KR_BAR_FINAL else local.date() - timedelta(days=1)
+    filled = []
+    for text, row in official.items():
+        try:
+            day = date.fromisoformat(text)
+        except (TypeError, ValueError):
+            continue
+        close = row.get('close') if isinstance(row, Mapping) else None
+        if day > last or day in kr or not isinstance(close, (int, float)) or not math.isfinite(close) or close <= 0:
+            continue
+        opened = row.get('open')
+        opened = float(opened) if isinstance(opened, (int, float)) and math.isfinite(opened) and opened > 0 else float(close)
+        kr[day] = (opened, max(opened, float(close)), min(opened, float(close)), float(close))
+        filled.append(day)
+    return sorted(filled)
+
+
+def fetch_book(fetch: Fetch, now: datetime | None = None) -> tuple[Book, list[tuple[int, float]]]:
     bars = {}
     for key, (symbol, kind) in SYMBOLS.items():
         url = YAHOO_URL.format(symbol=urllib.parse.quote(symbol, safe=''), range='2y', interval='1d')
         bars[key] = parse_daily(fetch(url), kind)
+    try:
+        import polarmeter_v3_inputs as inputs   # imported here: that module imports this one at load time
+        official = inputs.naver_kospi_prices(fetch(inputs.NAVER_DAILY_PRICE_URL.format(
+            market='KOSPI', size=inputs.NAVER_DAILY_PAGE_SIZE)))
+        fill_kr_from_official(bars['kr'], official, now or datetime.now(timezone.utc))
+    except Exception:   # Naver is a backup for a missing Yahoo row; without it the block waits as before
+        pass
     futures = parse_hourly(fetch(YAHOO_URL.format(symbol=urllib.parse.quote('ES=F', safe=''), range='1mo', interval='1h')))
     return Book(bars), futures
 
@@ -485,9 +517,66 @@ def previous_entry(previous_public: Mapping[str, Any] | None, market: str) -> di
     return dict(entry) if isinstance(entry, Mapping) and entry.get('target') and entry.get('slot') else None
 
 
+# 형 2026-12-03 "아침 예보 따르기": the 06:50 Korea issue says the same as the 08:05 morning forecast (that card is the
+# original of the "today" cell, ALGORITHM.md). Until the morning forecast for the day is issued the 06:50 entry waits;
+# from MORNING_WAIT_UNTIL on, or when the morning card gives no forecast, the outlook model speaks for itself.
+MORNING_WAIT_UNTIL = time(8, 30)
+CLEAR_HIT_PCT = 75.0   # the app's 뚜렷함: Math.round(hitPct / 10) >= 8 (weekOutlookView.confidenceStage)
+
+
+def morning_calls(morning: Any, target: date) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """(open, close) calls taken from the issued morning forecast for `target`, or None when there is none to follow."""
+    current = morning.get('current') if isinstance(morning, Mapping) and morning.get('status') == 'ok' else None
+    if not isinstance(current, Mapping) or current.get('targetSession') != target.isoformat() \
+            or current.get('origin') != 'live' or current.get('state') not in ('issued', 'open_scored', 'closed_scored') \
+            or current.get('paused') or current.get('noForecastReason'):
+        return None
+    predicted, analog = current.get('predicted'), current.get('analog')
+    if not isinstance(predicted, Mapping):
+        return None
+    open_side = predicted.get('openCall')
+
+    def lean_of(pct: Any) -> str | None:
+        return 'up' if isinstance(pct, (int, float)) and pct > 0 else 'down' if isinstance(pct, (int, float)) and pct < 0 else None
+
+    def quiet(pct_key: str) -> dict[str, Any]:
+        return {'call': 'none', 'tier': 'none', 'lean': lean_of(predicted.get(pct_key)), 'basis': 'morning_forecast',
+                'hitPct': None, 'sampleDays': None}
+
+    if open_side in (None, 'none'):
+        # No analog sample exists for a no-call morning (analog_record), and the card then says nothing about the
+        # close either (close_copy), so both cells follow it as "no direction" (Codex review on #92).
+        return quiet('openPct'), quiet('closePct')
+    days = analog.get('days') if isinstance(analog, Mapping) else None
+    if open_side not in ('up', 'down') or not isinstance(days, int) or days <= 0:
+        return None
+    out = []
+    for kind, same_key, pct_key in (('openCall', 'openSame', 'openPct'), ('closeCall', 'closeSame', 'closePct')):
+        side, same = predicted.get(kind), analog.get(same_key)
+        if side in (None, 'none'):
+            out.append({**quiet(pct_key), 'sampleDays': days})
+            continue
+        if side not in ('up', 'down') or not isinstance(same, int) or not 0 <= same <= days:
+            return None
+        # analog counts days that went the open call's way; a close call the other way is right on the rest
+        # (flat closes count for it, so this is an upper bound; Codex review on #92).
+        hits = same if side == open_side else days - same
+        hit = round(hits / days * 100, 1)
+        out.append({'call': side, 'tier': 'clear' if hit >= CLEAR_HIT_PCT else 'lean', 'lean': side,
+                    'basis': 'morning_forecast', 'hitPct': hit, 'sampleDays': days})
+    return out[0], out[1]
+
+
+def _morning_gives_none(morning: Any, target: date) -> bool:
+    """The morning card for `target` is out and says on purpose that there is no forecast (holiday, pause)."""
+    current = morning.get('current') if isinstance(morning, Mapping) else None
+    return isinstance(current, Mapping) and current.get('targetSession') == target.isoformat() \
+        and bool(current.get('paused') or current.get('noForecastReason'))
+
+
 def compute_block(previous_public: Mapping[str, Any] | None, now: datetime, model: Mapping[str, Any],
-                  load: Callable[[], tuple[Book, list[tuple[int, float]]]]) -> dict[str, Any]:
-    block, book, fresh = _compute_markets(previous_public, now, model, load)
+                  load: Callable[[], tuple[Book, list[tuple[int, float]]]], morning: Any = None) -> dict[str, Any]:
+    block, book, fresh = _compute_markets(previous_public, now, model, load, morning)
     old = (previous_public or {}).get('weekOutlook')
     old_track = old.get('track') if isinstance(old, Mapping) else None
     old_regime = old.get('regime') if isinstance(old, Mapping) else None
@@ -497,7 +586,7 @@ def compute_block(previous_public: Mapping[str, Any] | None, now: datetime, mode
 
 
 def _compute_markets(previous_public: Mapping[str, Any] | None, now: datetime, model: Mapping[str, Any],
-                     load: Callable[[], tuple[Book, list[tuple[int, float]]]]
+                     load: Callable[[], tuple[Book, list[tuple[int, float]]]], morning: Any = None
                      ) -> tuple[dict[str, Any], Book | None, set[str]]:
     """Recompute only the markets whose (target, slot) changed; `load` is called at most once and only then."""
     wanted = {'kr': kr_slot(now), 'us': us_slot(now)}
@@ -510,11 +599,19 @@ def _compute_markets(previous_public: Mapping[str, Any] | None, now: datetime, m
         if old and old['target'] == target.isoformat() and old['slot'] == slot:
             markets[market] = old
             continue
+        follow = morning_calls(morning, target) if market == 'kr' and slot == '0650' else None
         try:
+            if market == 'kr' and slot == '0650' and follow is None and isinstance(morning, Mapping) \
+                    and now.astimezone(KST).time() < MORNING_WAIT_UNTIL \
+                    and not _morning_gives_none(morning, target):
+                raise OutlookUnavailable('morning_forecast_pending')
             if data is None:
                 data = load()
             build = kr_entry if market == 'kr' else us_entry
-            markets[market] = build(target, slot, data[0], data[1], model, now)
+            entry = build(target, slot, data[0], data[1], model, now)
+            if follow is not None and entry.get('open') is not None and entry['open'].get('basis') != 'us_closed':
+                entry['open'], entry['close'] = follow
+            markets[market] = entry
             fresh.add(market)
         except OutlookUnavailable as error:
             # Not ready yet (a bar has not arrived): keep what was issued and try again on the next run.
@@ -683,7 +780,8 @@ def apply_week_outlook(snapshot: dict[str, Any], previous_public: Mapping[str, A
         model = load_model()
         if model.get('modelVersion') != MODEL_VERSION:
             raise OutlookUnavailable('model_version_mismatch')
-        block = compute_block(previous_public, now, model, lambda: fetch_book(fetch or inputs.fetch_json))
+        block = compute_block(previous_public, now, model, lambda: fetch_book(fetch or inputs.fetch_json, now),
+                              snapshot.get('morningForecast'))
         assert_public_week_outlook(block)
     except Exception as error:   # the outlook layer must never stop a publish
         old = (previous_public or {}).get('weekOutlook')
