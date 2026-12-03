@@ -521,7 +521,7 @@ def previous_entry(previous_public: Mapping[str, Any] | None, market: str) -> di
 # original of the "today" cell, ALGORITHM.md). Until the morning forecast for the day is issued the 06:50 entry waits;
 # from MORNING_WAIT_UNTIL on, or when the morning card gives no forecast, the outlook model speaks for itself.
 MORNING_WAIT_UNTIL = time(8, 30)
-CLEAR_HIT_PCT = 80.0   # the app's 뚜렷함 starts at 8 in 10
+CLEAR_HIT_PCT = 75.0   # the app's 뚜렷함: Math.round(hitPct / 10) >= 8 (weekOutlookView.confidenceStage)
 
 
 def morning_calls(morning: Any, target: date) -> tuple[dict[str, Any], dict[str, Any]] | None:
@@ -531,23 +531,39 @@ def morning_calls(morning: Any, target: date) -> tuple[dict[str, Any], dict[str,
             or current.get('origin') != 'live' or current.get('state') not in ('issued', 'open_scored', 'closed_scored') \
             or current.get('paused') or current.get('noForecastReason'):
         return None
-    predicted, analog = current.get('predicted') or {}, current.get('analog') or {}
-    days = analog.get('days')
-    if not isinstance(predicted, Mapping) or not isinstance(days, int) or days <= 0:
+    predicted, analog = current.get('predicted'), current.get('analog')
+    if not isinstance(predicted, Mapping):
+        return None
+    open_side = predicted.get('openCall')
+
+    def lean_of(pct: Any) -> str | None:
+        return 'up' if isinstance(pct, (int, float)) and pct > 0 else 'down' if isinstance(pct, (int, float)) and pct < 0 else None
+
+    def quiet(pct_key: str) -> dict[str, Any]:
+        return {'call': 'none', 'tier': 'none', 'lean': lean_of(predicted.get(pct_key)), 'basis': 'morning_forecast',
+                'hitPct': None, 'sampleDays': None}
+
+    if open_side in (None, 'none'):
+        # No analog sample exists for a no-call morning (analog_record), and the card then says nothing about the
+        # close either (close_copy), so both cells follow it as "no direction" (Codex review on #92).
+        return quiet('openPct'), quiet('closePct')
+    days = analog.get('days') if isinstance(analog, Mapping) else None
+    if open_side not in ('up', 'down') or not isinstance(days, int) or days <= 0:
         return None
     out = []
     for kind, same_key, pct_key in (('openCall', 'openSame', 'openPct'), ('closeCall', 'closeSame', 'closePct')):
-        side, same, pct = predicted.get(kind), analog.get(same_key), predicted.get(pct_key)
-        lean = 'up' if isinstance(pct, (int, float)) and pct > 0 else 'down' if isinstance(pct, (int, float)) and pct < 0 else None
-        if side in ('up', 'down') and isinstance(same, int):
-            hit = round(same / days * 100, 1)
-            out.append({'call': side, 'tier': 'clear' if hit >= CLEAR_HIT_PCT else 'lean', 'lean': side,
-                        'basis': 'morning_forecast', 'hitPct': hit, 'sampleDays': days})
-        elif side in (None, 'none'):
-            out.append({'call': 'none', 'tier': 'none', 'lean': lean, 'basis': 'morning_forecast', 'hitPct': None,
-                        'sampleDays': days})
-        else:
+        side, same = predicted.get(kind), analog.get(same_key)
+        if side in (None, 'none'):
+            out.append({**quiet(pct_key), 'sampleDays': days})
+            continue
+        if side not in ('up', 'down') or not isinstance(same, int) or not 0 <= same <= days:
             return None
+        # analog counts days that went the open call's way; a close call the other way is right on the rest
+        # (flat closes count for it, so this is an upper bound; Codex review on #92).
+        hits = same if side == open_side else days - same
+        hit = round(hits / days * 100, 1)
+        out.append({'call': side, 'tier': 'clear' if hit >= CLEAR_HIT_PCT else 'lean', 'lean': side,
+                    'basis': 'morning_forecast', 'hitPct': hit, 'sampleDays': days})
     return out[0], out[1]
 
 
