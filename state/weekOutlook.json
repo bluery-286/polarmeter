@@ -1,15 +1,15 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-04T00:16:05Z",
+ "generatedAt": "2026-12-04T00:31:19Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-03",
    "close": {
-    "basis": "morning_forecast",
+    "basis": "actual_open",
     "call": "up",
-    "hitPct": 87.7,
+    "hitPct": 90.2,
     "lean": "up",
-    "sampleDays": 57,
+    "sampleDays": 3620,
     "tier": "clear"
    },
    "days": [
@@ -91,16 +91,17 @@
      "weekday": 3
     }
    ],
-   "issuedAt": "2026-12-03T22:16:39Z",
+   "issuedAt": "2026-12-04T00:31:19Z",
    "open": {
-    "basis": "morning_forecast",
+    "actualPct": 1.83,
+    "basis": "us_session",
     "call": "up",
     "hitPct": 94.7,
     "lean": "up",
-    "sampleDays": 57,
+    "sampleDays": 2620,
     "tier": "clear"
    },
-   "slot": "0650",
+   "slot": "0905",
    "target": "2026-12-04"
   },
   "us": {
@@ -310,7 +311,7 @@
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
- "status": "partial",
+ "status": "ready",
  "track": {
   "dayLog": {
    "kr": {
@@ -816,6 +817,14 @@
       "rangePct": 3.88,
       "slot": "0650",
       "stage": 4
+     },
+     {
+      "at": "2026-12-04T00:31:19Z",
+      "close": "up:clear",
+      "open": "up:clear",
+      "rangePct": 3.88,
+      "slot": "0905",
+      "stage": 4
      }
     ],
     "market": "kr",
@@ -897,7 +906,5 @@
    }
   }
  },
- "waiting": {
-  "kr": "kr_open_missing"
- }
+ "waiting": null
 }
