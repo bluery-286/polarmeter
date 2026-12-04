@@ -272,6 +272,18 @@ def main() -> None:
                 'macroEvents': delayed,
             })
 
+        # 12-04: BLS blanks a series minutes before its next release. Inside that window an old unresolved release
+        # waits; outside it the same blank still stops the publish (checked above).
+        empty = lambda _series, _start, _end: {'status': 'REQUEST_SUCCEEDED', 'message': [], 'Results': {'series': []}}
+        window = snapshot.build_macro_events(now=datetime(2026, 9, 11, 12, 15, tzinfo=timezone.utc), bls_fetcher=empty)
+        assert window['us_cpi']['status'] == 'awaiting_official', window['us_cpi']
+        try:
+            snapshot.build_macro_events(now=datetime(2026, 9, 11, 11, 30, tzinfo=timezone.utc), bls_fetcher=empty)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('an empty BLS series outside the release window remained silently successful')
+
         try:
             snapshot.build_macro_events(
                 now=datetime(2026, 8, 12, 14, 31, tzinfo=timezone.utc),
