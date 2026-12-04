@@ -1,183 +1,111 @@
 {
  "current": {
-  "actual": {
-   "closePct": -5.01,
-   "intradayPct": -6.73,
-   "openPct": 1.83,
-   "source": "naver_index_price"
-  },
+  "actual": null,
   "analog": {
-   "bucket": "open_ge_1.0",
-   "closeSame": 50,
-   "days": 57,
-   "openSame": 54,
+   "bucket": "open_-1.0_-0.6",
+   "closeSame": 32,
+   "days": 42,
+   "openSame": 38,
    "period": "2023-12 ~ 2026-11",
    "widened": false
   },
-  "basisKrSession": "2026-12-03",
+  "basisKrSession": "2026-12-04",
   "copy": {
    "badge": {
-    "en": "Strong signal",
-    "ko": "신호 뚜렷",
-    "tone": "plus"
+    "en": "Moderate signal",
+    "ko": "신호 보통",
+    "tone": "minus"
    },
    "chips": [
     {
-     "en": "S&P 500 0.0%",
-     "ko": "S&P500 0.0%",
+     "en": "S&P 500 −1.5%",
+     "ko": "S&P500 −1.5%",
+     "tone": "minus"
+    },
+    {
+     "en": "US chips −6.6%",
+     "ko": "미국 반도체 −6.6%",
+     "tone": "minus"
+    },
+    {
+     "en": "Korea ETF vs KOSPI +0.4pp",
+     "ko": "한국 ETF 코스피 대비 +0.4%p",
      "tone": "neutral"
-    },
-    {
-     "en": "US chips +4.3%",
-     "ko": "미국 반도체 +4.3%",
-     "tone": "plus"
-    },
-    {
-     "en": "Korea ETF vs KOSPI +1.5pp",
-     "ko": "한국 ETF 코스피 대비 +1.5%p",
-     "tone": "plus"
     }
    ],
    "closeNote": {
-    "en": "Started like this, closed above (57 days)",
-    "ko": "이만큼 올라 시작해 플러스 마감 (57일 기준)"
+    "en": "Started like this, closed below (42 days)",
+    "ko": "이만큼 내려 시작해 마이너스 마감 (42일 기준)"
    },
    "closeStat": {
-    "en": "50 of 57 days",
-    "ko": "57일 중 50일"
+    "en": "32 of 42 days",
+    "ko": "42일 중 32일"
+   },
+   "issuedNote": {
+    "en": "As of Sat morning (weekend news not included)",
+    "ko": "토요일 아침 기준(주말 소식 반영 전)"
    },
    "openRange": {
-    "en": "Likely −1.5% to +3.5%",
-    "ko": "예상 범위 −1.5 ~ +3.5%"
+    "en": "Likely −2% to +0.5%",
+    "ko": "예상 범위 −2 ~ +0.5%"
    },
    "openRangeNote": {
-    "en": "7 of 10 opens fell inside in the last year",
-    "ko": "최근 1년 10번 중 7번은 이 범위 안"
-   },
-   "openResult": {
-    "en": "Open +1.8%: call was right",
-    "ko": "시가 +1.8%, 예보 적중"
+    "en": "5 of 10 opens fell inside in the last year · As of Sat morning (weekend news not included)",
+    "ko": "최근 1년 10번 중 5번은 이 범위 안 · 토요일 아침 기준(주말 소식 반영 전)"
    },
    "openStat": {
-    "en": "around +1%",
-    "ko": "+1% 안팎"
+    "en": "around −1%",
+    "ko": "−1% 안팎"
    },
    "past": {
-    "en": "About 9 in 10 of the days with an overnight signal this positive opened higher (57 days since Dec 2023).",
-    "ko": "밤사이 신호가 이만큼 좋았던 날은 열에 아홉쯤 상승 출발했어요. (57일, 2023년 12월부터)"
-   },
-   "resultBadge": {
-    "en": "Direction right",
-    "ko": "방향 적중",
-    "tone": "plus"
-   },
-   "resultHeadline": {
-    "en": "Dec 4 went as forecast",
-    "ko": "12월 4일은 예보대로였어요"
-   },
-   "resultRows": [
-    {
-     "actual": {
-      "en": "+1.8%",
-      "ko": "+1.8%"
-     },
-     "forecast": {
-      "en": "Higher",
-      "ko": "상승"
-     },
-     "hit": true,
-     "key": "open",
-     "label": {
-      "en": "Open direction",
-      "ko": "시가 방향"
-     }
-    },
-    {
-     "actual": {
-      "en": "+1.8%",
-      "ko": "+1.8%"
-     },
-     "forecast": {
-      "en": "around +1%",
-      "ko": "+1% 안팎"
-     },
-     "hit": true,
-     "key": "open_size",
-     "label": {
-      "en": "Open size",
-      "ko": "시가 크기"
-     }
-    },
-    {
-     "actual": {
-      "en": "−5.0%",
-      "ko": "−5.0%"
-     },
-     "forecast": {
-      "en": "Not forecast",
-      "ko": "예보 안 함"
-     },
-     "hit": null,
-     "key": "close",
-     "label": {
-      "en": "Close direction",
-      "ko": "종가 방향"
-     }
-    }
-   ],
-   "resultTitle": {
-    "en": "Dec 4 forecast result",
-    "ko": "12월 4일 예보 결과"
+    "en": "About 9 in 10 of the days with an overnight signal this negative opened lower (42 days since Dec 2023).",
+    "ko": "밤사이 신호가 이만큼 나빴던 날은 열에 아홉쯤 하락 출발했어요. (42일, 2023년 12월부터)"
    },
    "say": {
-    "en": "Dec 4 went as forecast. The open was 1.8%, inside the expected range.",
-    "id": "H7",
-    "ko": "12월 4일은 예보대로였어요. 시가 1.8%, 예상 범위 안이에요."
+    "en": "At this signal strength the open direction was right 85% of the time. The close was right 68% of the time.",
+    "id": "H3",
+    "ko": "이 정도 신호면 시가 방향은 85% 맞았어요. 종가까지는 덜 맞아요(68%)."
    },
    "title": {
-    "en": "Dec 4: Korea is likely to open higher",
-    "ko": "12월 4일 한국장, 올라서 시작할 가능성이 높아요"
+    "en": "Monday: Korea is likely to open lower",
+    "ko": "월요일 한국장, 내려서 시작할 가능성이 높아요"
    }
   },
   "inputs": {
-   "ewyExcessPct": 1.48,
-   "ewyPct": 4.65,
-   "kospiPrevPct": 3.17,
-   "soxxPct": 4.35,
-   "spyPct": 0.04
+   "ewyExcessPct": 0.43,
+   "ewyPct": -4.58,
+   "kospiPrevPct": -5.01,
+   "soxxPct": -6.59,
+   "spyPct": -1.5
   },
-  "issuedAt": "2026-12-03T22:16:39Z",
+  "issuedAt": "2026-12-04T21:51:23Z",
   "modelVersion": "kospi-overnight-v1",
   "noForecastReason": null,
   "origin": "live",
   "predicted": {
-   "closeCall": "up",
-   "closePct": 1.33,
+   "closeCall": "down",
+   "closePct": -0.97,
    "openBand": [
-    -1.16,
-    3.28
+    -1.92,
+    0.02
    ],
-   "openCall": "up",
-   "openPct": 1.06,
-   "strength": "strong",
+   "openCall": "down",
+   "openPct": -0.95,
+   "strength": "moderate",
    "topDriver": "soxxPct"
   },
-  "result": {
-   "closeHit": false,
-   "openHit": true,
-   "openInBand": true
-  },
-  "state": "closed_scored",
-  "targetSession": "2026-12-04",
+  "result": null,
+  "state": "issued",
+  "targetSession": "2026-12-07",
   "usSessions": [
-   "2026-12-03"
+   "2026-12-04"
   ]
  },
  "disclaimer": {
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-04T15:02:01Z",
+ "generatedAt": "2026-12-04T21:51:23Z",
  "ledger": [
   {
    "actual": {
@@ -1847,11 +1775,45 @@
    "usSessions": [
     "2026-12-03"
    ]
+  },
+  {
+   "actual": null,
+   "analog": {
+    "bucket": "open_-1.0_-0.6",
+    "closeSame": 32,
+    "days": 42,
+    "openSame": 38,
+    "period": "2023-12 ~ 2026-11",
+    "widened": false
+   },
+   "basisKrSession": "2026-12-04",
+   "issuedAt": "2026-12-04T21:51:23Z",
+   "modelVersion": "kospi-overnight-v1",
+   "noForecastReason": null,
+   "origin": "live",
+   "predicted": {
+    "closeCall": "down",
+    "closePct": -0.97,
+    "openBand": [
+     -1.92,
+     0.02
+    ],
+    "openCall": "down",
+    "openPct": -0.95,
+    "strength": "moderate",
+    "topDriver": "soxxPct"
+   },
+   "result": null,
+   "state": "issued",
+   "targetSession": "2026-12-07",
+   "usSessions": [
+    "2026-12-04"
+   ]
   }
  ],
  "modelVersion": "kospi-overnight-v1",
- "nextIssueAt": "2026-12-04T21:45:00Z",
- "phase": "us_open",
+ "nextIssueAt": "2026-12-07T21:45:00Z",
+ "phase": "pre_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
