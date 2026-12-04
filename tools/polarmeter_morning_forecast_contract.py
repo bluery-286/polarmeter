@@ -793,6 +793,11 @@ def check_case11_copy() -> None:
     thin['analogBuckets'][0].update(days=12, openDown=10, closeDown=8)
     wide = mf.analog_record('down', 'open_le_-1.0', thin)
     assert wide['days'] == 12 + 4 + 12 and wide['widened'] is True and wide['openSame'] == 10 + 3 + 8, wide
+    assert 'closeOpp' not in wide, 'a model trained before closeOpp gives no other-way count'
+    # Codex review on #93: closes the other way are counted apart from flat ones, summed over the widened group
+    for bucket, opp in zip(thin['analogBuckets'][:3], (3, 1, 4)):
+        bucket['closeOpp'] = opp
+    assert mf.analog_record('down', 'open_le_-1.0', thin)['closeOpp'] == 3 + 1 + 4
     for bucket in thin['analogBuckets']:
         bucket['days'] = 2
     assert mf.analog_record('down', 'open_le_-1.0', thin)['days'] == 6

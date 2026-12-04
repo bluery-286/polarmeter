@@ -558,11 +558,15 @@ def morning_calls(morning: Any, target: date) -> tuple[dict[str, Any], dict[str,
             continue
         if side not in ('up', 'down') or not isinstance(same, int) or not 0 <= same <= days:
             return None
-        # analog counts days that went the open call's way; a close call the other way is right on the rest
-        # (flat closes count for it, so this is an upper bound; Codex review on #92).
-        hits = same if side == open_side else days - same
+        # analog counts days that went the open call's way (Codex review on #92). A close call the other way is
+        # right only on closes that went the other way: flat closes are misses, as in call_hit (Codex review on #93).
+        opp = analog.get('closeOpp')
+        exact = side == open_side or (isinstance(opp, int) and 0 <= opp <= days - same)
+        hits = same if side == open_side else opp if exact else days - same
         hit = round(hits / days * 100, 1)
-        out.append({'call': side, 'tier': 'clear' if hit >= CLEAR_HIT_PCT else 'lean', 'lean': side,
+        # Without closeOpp (model trained before it) days - same is only an upper bound, so it never reaches 'clear'.
+        tier = 'clear' if exact and hit >= CLEAR_HIT_PCT else 'lean'
+        out.append({'call': side, 'tier': tier, 'lean': side,
                     'basis': 'morning_forecast', 'hitPct': hit, 'sampleDays': days})
     return out[0], out[1]
 

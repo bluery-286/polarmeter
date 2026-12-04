@@ -131,8 +131,11 @@ def check_kr_bar_from_naver() -> None:
     assert wo.fill_kr_from_official({}, today, kst(2026, 11, 27, 15, 45)) == [date(2026, 11, 27)], 'closed: today counts'
 
 
-def morning_block(target: str, open_call: str, close_call: str, close_same: int = 32, **extra) -> dict:
+def morning_block(target: str, open_call: str, close_call: str, close_same: int = 32, close_opp: int | None = None,
+                  **extra) -> dict:
     analog = None if open_call == 'none' else {'days': 42, 'openSame': 38, 'closeSame': close_same}   # as analog_record
+    if analog is not None and close_opp is not None:
+        analog['closeOpp'] = close_opp
     current = {'targetSession': target, 'origin': 'live', 'state': 'issued', 'noForecastReason': None,
                'predicted': {'openPct': -0.64, 'closePct': -0.96, 'openCall': open_call, 'closeCall': close_call},
                'analog': analog, **extra}
@@ -156,6 +159,15 @@ def check_today_follows_morning() -> None:
     # Codex review on #92: a close call against the open call is scored on the other closes
     flip = wo.morning_calls(morning_block('2026-11-25', 'down', 'up', close_same=12), date(2026, 11, 25))[1]
     assert flip['call'] == 'up' and flip['hitPct'] == 71.4 and flip['tier'] == 'lean', flip       # 42 - 12 = 30
+    # Codex review on #93: flat closes are misses, so the other-way count comes from closeOpp when the model has it
+    flat = wo.morning_calls(morning_block('2026-11-25', 'down', 'up', close_same=8, close_opp=30), date(2026, 11, 25))[1]
+    assert flat['hitPct'] == 71.4 and flat['tier'] == 'lean', flat                                # 30 of 42, 4 flat
+    sure = wo.morning_calls(morning_block('2026-11-25', 'down', 'up', close_same=8, close_opp=34), date(2026, 11, 25))[1]
+    assert sure['hitPct'] == 81.0 and sure['tier'] == 'clear', sure
+    old_model = wo.morning_calls(morning_block('2026-11-25', 'down', 'up', close_same=8), date(2026, 11, 25))[1]
+    assert old_model['hitPct'] == 81.0 and old_model['tier'] == 'lean', 'an upper bound never reads clear'
+    bad = wo.morning_calls(morning_block('2026-11-25', 'down', 'up', close_same=8, close_opp=40), date(2026, 11, 25))[1]
+    assert bad['tier'] == 'lean', 'closeOpp larger than the rest is ignored'
     # Codex review on #92: a no-call morning has no analog sample and is still followed, not waited on
     quiet = wo.apply_week_outlook({'morningForecast': morning_block('2026-11-25', 'none', 'down')}, None, now, yahoo)
     assert 'kr' not in (quiet['weekOutlook'].get('waiting') or {}), quiet['weekOutlook'].get('waiting')
