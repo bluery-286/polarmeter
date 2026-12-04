@@ -1,44 +1,29 @@
 {
  "anchorTimeKst": "00:00",
  "basis": "kst_calendar_day_latest_settled_market_session",
- "comparisonDateKst": "2026-12-03",
- "currentDateKst": "2026-12-04",
+ "comparisonDateKst": "2026-12-04",
+ "currentDateKst": "2026-12-05",
  "dailyDelta": {
   "kr": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-03T14:47:06.997469Z",
-   "comparisonDateKst": "2026-12-03",
+   "comparisonAsOf": "2026-12-04T14:46:58.965015Z",
+   "comparisonDateKst": "2026-12-04",
    "currentScore": 35,
-   "delta": -30,
-   "previousScore": 65
+   "delta": 0,
+   "previousScore": 35
   },
   "reason": null,
   "status": "ready",
   "us": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-03T14:47:06.997469Z",
-   "comparisonDateKst": "2026-12-03",
-   "currentScore": 36,
-   "delta": -5,
-   "previousScore": 41
+   "comparisonAsOf": "2026-12-04T14:46:58.965015Z",
+   "comparisonDateKst": "2026-12-04",
+   "currentScore": 35,
+   "delta": -18,
+   "previousScore": 53
   }
  },
  "items": [
-  {
-   "asOf": "2026-11-28T14:26:52.014279Z",
-   "dateKst": "2026-11-28",
-   "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-11-28T14:26:52.014279Z",
-   "krLabel": "온기 · 긍정 우위",
-   "krScore": 65,
-   "krSettled": true,
-   "sessionType": "weekend",
-   "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-11-28T14:26:52.014279Z",
-   "usLabel": "온기 · 긍정 우위",
-   "usScore": 62,
-   "usSettled": true
-  },
   {
    "asOf": "2026-11-29T14:25:58.694337Z",
    "dateKst": "2026-11-29",
@@ -128,9 +113,24 @@
    "usLabel": "중립 · 관망",
    "usScore": 53,
    "usSettled": true
+  },
+  {
+   "asOf": "2026-12-04T15:01:58.710974Z",
+   "dateKst": "2026-12-05",
+   "inputPolicyVersion": "last-close-session-v1",
+   "krAsOf": "2026-12-04T15:01:58.710974Z",
+   "krLabel": "냉각 · 리스크 높음",
+   "krScore": 35,
+   "krSettled": true,
+   "sessionType": "weekend",
+   "source": "score_core_v2_normal_freshness",
+   "usAsOf": "2026-12-04T14:17:06.690942Z",
+   "usLabel": "중립 · 관망",
+   "usScore": 53,
+   "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-04T14:46:58.965015Z",
+ "updatedAt": "2026-12-04T15:01:58.710974Z",
  "version": "temperature-history-v1"
 }
