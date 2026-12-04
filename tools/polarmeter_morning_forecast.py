@@ -403,6 +403,9 @@ def analog_record(open_call: str, bucket_id: str | None, model: Mapping[str, Any
                   'openSame': sum(int(b.get('openDown' if down else 'openUp') or 0) for b in group),
                   'closeSame': sum(int(b.get('closeDown' if down else 'closeUp') or 0) for b in group),
                   'period': period, 'widened': len(group) > 1}
+        if all(isinstance(b.get('closeOpp'), int) for b in group):
+            # closes the other way; flat closes are in neither count (Codex review on #93)
+            chosen['closeOpp'] = sum(b['closeOpp'] for b in group)
         if days >= MIN_ANALOG_DAYS:
             break
     return chosen

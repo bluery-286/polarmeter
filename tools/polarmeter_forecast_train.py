@@ -379,13 +379,15 @@ def analog_buckets(wf: list[dict], open_thr: float) -> list[dict]:
         bid = f'open_le_{fmt(hi)}' if lo is None else f'open_{fmt(lo)}_{fmt(hi)}'
         rows = [r for r in wf if (lo is None or r['pred']['openPct'] > lo) and r['pred']['openPct'] <= hi]
         buckets.append({'id': bid, 'lo': lo, 'hi': hi, 'days': len(rows),
-                        'openDown': sum(r['gap'] < 0 for r in rows), 'closeDown': sum(r['c2c'] < 0 for r in rows)})
+                        'openDown': sum(r['gap'] < 0 for r in rows), 'closeDown': sum(r['c2c'] < 0 for r in rows),
+                        'closeOpp': sum(r['c2c'] > 0 for r in rows)})
     for i, lo in enumerate(edges):
         hi = edges[i + 1] if i + 1 < len(edges) else None
         bid = f'open_ge_{fmt(lo)}' if hi is None else f'open_{fmt(lo)}_{fmt(hi)}'
         rows = [r for r in wf if r['pred']['openPct'] >= lo and (hi is None or r['pred']['openPct'] < hi)]
         buckets.append({'id': bid, 'lo': lo, 'hi': hi, 'days': len(rows),
-                        'openUp': sum(r['gap'] > 0 for r in rows), 'closeUp': sum(r['c2c'] > 0 for r in rows)})
+                        'openUp': sum(r['gap'] > 0 for r in rows), 'closeUp': sum(r['c2c'] > 0 for r in rows),
+                        'closeOpp': sum(r['c2c'] < 0 for r in rows)})
     return buckets
 
 
