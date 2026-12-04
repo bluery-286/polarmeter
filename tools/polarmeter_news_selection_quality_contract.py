@@ -92,13 +92,19 @@ def main() -> None:
         # The same house quoting a different figure is a new call.
         ({**same, 'headline': '"12월 25bp 인상 선반영…점도표 관건"- IBK', 'sourceName': 'A'},
          {**same, 'headline': '"12월 50bp 인상 선반영…점도표 관건"- IBK', 'sourceName': 'B'}),
+        # Codex 12-04: the same figure on two markets is two updates.
+        ({**same, 'headline': '코스피 0.67% 상승…반도체주 외국인 순매수 확대', 'sourceName': 'A'},
+         {**same, 'headline': '코스닥 0.67% 상승…반도체주 외국인 순매수 확대', 'sourceName': 'B'}),
+        # Codex 12-04: the same house's call for a different meeting date is a new call.
+        ({**same, 'headline': '"12월 10일 FOMC 25bp 인상 선반영…점도표 관건"- IBK', 'sourceName': 'A'},
+         {**same, 'headline': '"12월 17일 FOMC 25bp 인상 선반영…점도표 관건"- IBK', 'sourceName': 'B'}),
     ]
     for first, second in different:
         kept, dropped = collapse_near_duplicate_headlines([first, second])
         assert dropped == 0 and len(kept) == 2, (first['headline'], kept)
 
     # News 12-04 (마스): an Arabic outlet name turned the card's source line right-to-left.
-    for name in ['شبكة تواصل الإخبارية', 'РИА Новости', '日本経済新聞', 'ข่าวหุ้น']:
+    for name in ['شبكة تواصل الإخبارية', 'РИА Новости', '日本経済新聞', 'ข่าวหุ้น', '\u202eBloomberg', 'Reuters\u2067', 'Yonhap\u200f']:
         assert not source_name_is_ko_or_en(name), name
     for name in ['한국경제', 'Bloomberg.com', 'news.sbs.co.kr', 'Le Monde', 'MTN 머니투데이방송', '美 경제신문', '']:
         assert source_name_is_ko_or_en(name), name

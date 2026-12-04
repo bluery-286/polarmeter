@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import tempfile
 import time
 import urllib.error
@@ -1345,6 +1346,9 @@ def source_name_is_ko_or_en(name: str | None) -> bool:
     has_ko_or_latin = False
     has_cjk = False
     for char in text:
+        # Codex 12-04: a direction control (U+202E, U+2067…) can reorder a Latin name just as well; no outlet needs one.
+        if unicodedata.category(char) == 'Cf':
+            return False
         if not char.isalpha():
             continue
         if ('a' <= char.lower() <= 'z') or '\uac00' <= char <= '\ud7a3' or '\u1100' <= char <= '\u11ff' or '\u3130' <= char <= '\u318f':
@@ -3187,6 +3191,14 @@ def headline_state(item: dict[str, Any]) -> frozenset[str]:
 REPORT_ATTRIBUTION = re.compile(r'["”\'’]\s*[-–—]\s*([A-Za-z가-힣&][A-Za-z0-9가-힣&.\s]{0,15}?)\s*$')
 # A figure with its unit ("310억", "16조원", "25bp", "0.67%") names one fact; bare numbers ("나스닥100", "21일") do not.
 HEADLINE_FIGURE = re.compile(r'(\d[\d,]*(?:\.\d+)?)\s*(조|억|만|bp|%|달러|원|배)', re.I)
+# A date in the headline ("10일", "12월", "12/17") is part of the fact: two calls for different days are two updates.
+HEADLINE_DATE = re.compile(r'(\d{1,2})\s*(월|일)(?![가-힣])|(\d{1,2})\s*/\s*(\d{1,2})(?!\d)')
+# What a story is about: a market, index or asset. Stories that share a figure but not this are different stories
+# (Codex 12-04: "코스피 0.67% 상승…" and "코스닥 0.67% 상승…" are two updates).
+HEADLINE_SUBJECT = re.compile(
+    r'코스피|코스닥|나스닥|다우|s\s*&\s*p|닛케이|니케이|항셍|상하이|선전|대만|유로\s*스톡스|닥스|러셀|필라델피아|반도체지수|'
+    r'원\s*/\s*달러|원·달러|원달러|환율|엔화|위안|유로화|달러인덱스|달러화|국채|국고채|금리|유가|wti|브렌트|금값|금\s*가격|은값|구리|'
+    r'비트코인|이더리움|kospi|kosdaq|nasdaq|dow|nikkei|hang\s*seng|treasur(?:y|ies)|yields?|oil|gold|bitcoin', re.I)
 INDEX_NAME_NUMBER = re.compile(r's\s*&\s*p\s*500|sp500|나스닥\s*100|nasdaq\s*100|코스피\s*200|kospi\s*200|러셀\s*2000|russell\s*2000', re.I)
 
 
@@ -3202,6 +3214,26 @@ def headline_figures(item: dict[str, Any]) -> frozenset[str]:
     return frozenset(f"{number.replace(',', '')}{unit.lower()}" for number, unit in HEADLINE_FIGURE.findall(text))
 
 
+def headline_dates(item: dict[str, Any]) -> frozenset[str]:
+    text = f"{item.get('displayHeadline') or item.get('headline') or ''} {item.get('originalHeadline') or ''}"
+    dates = set()
+    for day, unit, month, mday in HEADLINE_DATE.findall(text):
+        dates.add(f'{int(day)}{unit}' if day else f'{int(month)}/{int(mday)}')
+    return frozenset(dates)
+
+
+def headline_subjects(item: dict[str, Any]) -> frozenset[str]:
+    text = f"{item.get('displayHeadline') or item.get('headline') or ''} {item.get('originalHeadline') or ''}"
+    text = INDEX_NAME_NUMBER.sub(lambda m: re.sub(r'\d+', '', m.group(0)), text)
+    return frozenset(re.sub(r'\s+', '', m.group(0)).lower() for m in HEADLINE_SUBJECT.finditer(text))
+
+
+def subjects_agree(item: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Same market/asset, or one copy leaves it out ("FOMC 인상 선반영" vs "FOMC 금리 인상 선반영"); never two different ones."""
+    subjects, other_subjects = headline_subjects(item), headline_subjects(other)
+    return subjects <= other_subjects or other_subjects <= subjects
+
+
 def same_report_or_event(item: dict[str, Any], tokens: set[str], other: dict[str, Any], other_tokens: set[str]) -> bool:
     """News 12-04: two outlets' copies of one report or one event, worded differently.
 
@@ -3214,6 +3246,10 @@ def same_report_or_event(item: dict[str, Any], tokens: set[str], other: dict[str
     figures, other_figures = headline_figures(item), headline_figures(other)
     if not (figures <= other_figures or other_figures <= figures):
         return False
+    # Codex 12-04: "…12월 10일" and "…12월 17일" from the same house are two calls; a copy may leave a date out.
+    dates, other_dates = headline_dates(item), headline_dates(other)
+    if not (dates <= other_dates or other_dates <= dates):
+        return False
     words = {token for token in tokens if not token[0].isdigit()}
     other_words = {token for token in other_tokens if not token[0].isdigit()}
     shared_words = words & other_words
@@ -3223,6 +3259,9 @@ def same_report_or_event(item: dict[str, Any], tokens: set[str], other: dict[str
         return len(shared_words) >= 3
     # "2%" or "3배" alone recurs across unrelated wraps; an amount ("310억") or a decimal rate ("0.67%") does not.
     distinctive = {figure for figure in figures & other_figures if not re.fullmatch(r'\d{1,2}(?:%|배)', figure)}
+    # A shared figure only names one event when the stories are about the same market or asset (Codex 12-04).
+    if not subjects_agree(item, other):
+        return False
     return bool(distinctive) and len(shared_words) >= 3
 
 
@@ -3249,6 +3288,8 @@ def collapse_near_duplicate_headlines(items: list[dict[str, Any]]) -> tuple[list
                 continue
             if state != headline_state(other):
                 continue  # e.g. 상승 출발 vs 하락 마감: an opening and a closing observation
+            if not subjects_agree(item, other):
+                continue  # 코스피 vs 코스닥 with the same wording are two markets' updates (Codex 12-04)
             if same_report_or_event(item, tokens, other, other_tokens):
                 duplicate = True
                 other['relatedReportCount'] = int(other.get('relatedReportCount') or 1) + 1
