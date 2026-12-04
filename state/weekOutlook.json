@@ -1,6 +1,6 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-04T15:17:00Z",
+ "generatedAt": "2026-12-04T21:06:56Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-04",
@@ -98,76 +98,43 @@
    "target": "2026-12-07"
   },
   "us": {
-   "basisSession": "2026-12-03",
-   "close": {
-    "basis": "sp_futures_since_us_close",
-    "call": "down",
-    "futuresPct": -0.58,
-    "hitPct": 70.3,
-    "lean": "down",
-    "sampleDays": 598,
-    "tier": "lean"
-   },
+   "basisSession": "2026-12-04",
+   "close": null,
    "days": [
     {
      "closed": false,
-     "conePct": 1.45,
-     "date": "2026-12-04",
-     "rangePct": 1.13,
+     "conePct": 1.65,
+     "date": "2026-12-07",
+     "rangePct": 1.31,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 0.76,
       "over2Pct": 4.6
      },
      "swingStage": 3,
-     "weekday": 4
-    },
-    {
-     "closed": true,
-     "closedReason": "미국장 주말 휴장",
-     "date": "2026-12-05",
-     "weekday": 5
-    },
-    {
-     "closed": true,
-     "closedReason": "미국장 주말 휴장",
-     "date": "2026-12-06",
-     "weekday": 6
+     "weekday": 0
     },
     {
      "closed": false,
-     "conePct": 2.04,
-     "date": "2026-12-07",
-     "rangePct": 1.12,
+     "conePct": 2.35,
+     "date": "2026-12-08",
+     "rangePct": 1.32,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 0.76,
       "over2Pct": 4.8
      },
      "swingStage": 3,
-     "weekday": 0
-    },
-    {
-     "closed": false,
-     "conePct": 2.51,
-     "date": "2026-12-08",
-     "rangePct": 1.14,
-     "sessionsAhead": 2,
-     "stageRecord": {
-      "meanAbsPct": 0.73,
-      "over2Pct": 4.1
-     },
-     "swingStage": 3,
      "weekday": 1
     },
     {
      "closed": false,
-     "conePct": 2.89,
+     "conePct": 2.9,
      "date": "2026-12-09",
-     "rangePct": 1.12,
-     "sessionsAhead": 3,
+     "rangePct": 1.34,
+     "sessionsAhead": 2,
      "stageRecord": {
-      "meanAbsPct": 0.74,
+      "meanAbsPct": 0.73,
       "over2Pct": 4.1
      },
      "swingStage": 3,
@@ -175,22 +142,47 @@
     },
     {
      "closed": false,
-     "conePct": 3.2,
+     "conePct": 3.33,
      "date": "2026-12-10",
-     "rangePct": 1.07,
+     "rangePct": 1.3,
+     "sessionsAhead": 3,
+     "stageRecord": {
+      "meanAbsPct": 0.74,
+      "over2Pct": 4.1
+     },
+     "swingStage": 3,
+     "weekday": 3
+    },
+    {
+     "closed": false,
+     "conePct": 3.67,
+     "date": "2026-12-11",
+     "rangePct": 1.22,
      "sessionsAhead": 4,
      "stageRecord": {
       "meanAbsPct": 0.73,
       "over2Pct": 4.1
      },
      "swingStage": 3,
-     "weekday": 3
+     "weekday": 4
+    },
+    {
+     "closed": true,
+     "closedReason": "미국장 주말 휴장",
+     "date": "2026-12-12",
+     "weekday": 5
+    },
+    {
+     "closed": true,
+     "closedReason": "미국장 주말 휴장",
+     "date": "2026-12-13",
+     "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-04T12:16:56Z",
+   "issuedAt": "2026-12-04T21:06:56Z",
    "open": null,
-   "slot": "2110",
-   "target": "2026-12-04"
+   "slot": "close",
+   "target": "2026-12-07"
   }
  },
  "modelVersion": "week-outlook-v1",
@@ -305,10 +297,10 @@
    "usualPct": 3.12
   },
   "us": {
-   "recentPct": 0.63,
+   "recentPct": 0.61,
    "state": "calmer",
-   "through": "2026-12-03",
-   "usualPct": 1.42
+   "through": "2026-12-04",
+   "usualPct": 1.49
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
@@ -323,11 +315,11 @@
     "2026-12-11": 4
    },
    "us": {
-    "2026-12-04": 3,
     "2026-12-07": 3,
     "2026-12-08": 3,
     "2026-12-09": 3,
-    "2026-12-10": 3
+    "2026-12-10": 3,
+    "2026-12-11": 3
    }
   },
   "revisions": [
@@ -906,6 +898,21 @@
      }
     ],
     "market": "kr",
+    "target": "2026-12-07"
+   },
+   {
+    "actual": null,
+    "issues": [
+     {
+      "at": "2026-12-04T21:06:56Z",
+      "close": null,
+      "open": null,
+      "rangePct": 1.31,
+      "slot": "close",
+      "stage": 3
+     }
+    ],
+    "market": "us",
     "target": "2026-12-07"
    }
   ],
