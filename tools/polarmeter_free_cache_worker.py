@@ -1415,6 +1415,7 @@ def sanitize_public_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         'eveningBrief': snapshot.get('eveningBrief'),
         'weekOutlook': snapshot.get('weekOutlook'),
         'coachBrief': snapshot.get('coachBrief'),
+        'moveCause': snapshot.get('moveCause'),
         'pushOutbox': snapshot.get('pushOutbox'),
         'temperatureHistory': snapshot.get('temperatureHistory') or {
             'version': 'temperature-history-v1',

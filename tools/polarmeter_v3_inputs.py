@@ -18,6 +18,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 import polarmeter_coach_brief as coach_brief
+import polarmeter_move_cause as move_cause
 from polarmeter_http_retry import with_retry
 import polarmeter_evening_brief as evening_brief
 import polarmeter_week_outlook as week_outlook
@@ -368,6 +369,8 @@ def apply_v3_layers(snapshot: dict[str, Any], previous_public: dict[str, Any] | 
     week_outlook.apply_week_outlook(snapshot, previous_public, now, fetch)
     # The coach brief reads everything attached above (forecast, scores, flows, links) and never raises.
     coach_brief.apply_coach_brief(snapshot, now)
+    # On a big-move day, the same-direction reports of the session and the cause their headlines name; never raises.
+    move_cause.apply_move_cause(snapshot, now)
     # The push outbox lists what the sender Worker may deliver, from the forecast block alone, and never raises.
     push_outbox.apply_push_outbox(snapshot, now, fetch)   # fetch: Monday futures for a weekend-issued forecast
     return snapshot
