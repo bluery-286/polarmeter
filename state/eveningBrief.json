@@ -1,32 +1,34 @@
 {
  "current": {
-  "actual": {
-   "afterOpenPct": 0.67,
-   "closePct": 0.06,
-   "source": "yahoo_gspc"
-  },
+  "actual": null,
   "call": "down",
   "copy": {
    "caveat": {
     "en": "After the open it is about a coin flip (56%). Not a signal to chase.",
     "ko": "다만 장이 열린 뒤 더 내릴지는 반반이에요(56%). 따라 사거나 팔라는 신호가 아니에요."
    },
-   "events": [],
+   "events": [
+    {
+     "at": "2026-12-04T13:30:00Z",
+     "id": "us_nonfarm_payrolls",
+     "kst": "22:30",
+     "label": {
+      "en": "US jobs report",
+      "ko": "11월 고용 발표"
+     }
+    }
+   ],
    "hold": {
-    "en": "Of 55 days with futures this far behind, 42 still closed below the previous close (6 flat).",
-    "ko": "선물이 이만큼 밀린 날 55번 중 42번은 그 마이너스가 마감까지 남았어요 (보합 6번)."
+    "en": "Of 47 days with futures this far behind, 33 still closed below the previous close (8 flat).",
+    "ko": "선물이 이만큼 밀린 날 47번 중 33번은 그 마이너스가 마감까지 남았어요 (보합 8번)."
    },
    "kospi": {
     "en": "Overnight chips and Korea ETF moves feed tomorrow's 8:05 morning forecast.",
     "ko": "밤사이 반도체와 한국 관련 ETF 흐름은 내일 아침 8:05 꽁치 예보에 이어서 반영돼요."
    },
-   "result": {
-    "en": "S&P 500 closed +0.06% · flat close",
-    "ko": "S&P 500 +0.06% 마감 · 보합 마감"
-   },
    "start": {
-    "en": "S&P futures −0.97% · Nasdaq futures −0.96% (21:16 KST, vs previous close)",
-    "ko": "S&P 선물 −0.97% · 나스닥 선물 −0.96% (21:16 기준, 전날 마감 대비)"
+    "en": "S&P futures −0.58% · Nasdaq futures −1.81% (21:16 KST, vs previous close)",
+    "ko": "S&P 선물 −0.58% · 나스닥 선물 −1.81% (21:16 기준, 전날 마감 대비)"
    },
    "title": {
     "en": "US tonight: starting weak",
@@ -34,31 +36,31 @@
    }
   },
   "inputs": {
-   "esPct": -0.97,
-   "nqPct": -0.96
+   "esPct": -0.58,
+   "nqPct": -1.81
   },
-  "issuedAt": "2026-12-03T12:16:58Z",
+  "issuedAt": "2026-12-04T12:16:56Z",
   "origin": "live",
-  "outcome": "flat",
-  "prevSession": "2026-12-02",
+  "outcome": null,
+  "prevSession": "2026-12-03",
   "restReason": null,
-  "state": "scored",
+  "state": "issued",
   "stats": {
    "afterOpenSameShare": 0.555,
-   "band": "0.8+",
-   "days": 55,
-   "flat": 6,
-   "flipped": 7,
-   "held": 42,
+   "band": "0.5-0.8",
+   "days": 47,
+   "flat": 8,
+   "flipped": 6,
+   "held": 33,
    "period": "2024-06 ~ 2026-11"
   },
-  "targetSession": "2026-12-03"
+  "targetSession": "2026-12-04"
  },
  "disclaimer": {
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-03T21:16:55Z",
+ "generatedAt": "2026-12-04T12:16:56Z",
  "ledger": [
   {
    "actual": {
@@ -989,11 +991,35 @@
     "period": "2024-06 ~ 2026-11"
    },
    "targetSession": "2026-12-03"
+  },
+  {
+   "actual": null,
+   "call": "down",
+   "inputs": {
+    "esPct": -0.58,
+    "nqPct": -1.81
+   },
+   "issuedAt": "2026-12-04T12:16:56Z",
+   "origin": "live",
+   "outcome": null,
+   "prevSession": "2026-12-03",
+   "restReason": null,
+   "state": "issued",
+   "stats": {
+    "afterOpenSameShare": 0.555,
+    "band": "0.5-0.8",
+    "days": 47,
+    "flat": 8,
+    "flipped": 6,
+    "held": 33,
+    "period": "2024-06 ~ 2026-11"
+   },
+   "targetSession": "2026-12-04"
   }
  ],
  "modelVersion": "us-start-hold-v1",
- "nextIssueAt": "2026-12-04T12:00:00Z",
- "phase": "scored",
+ "nextIssueAt": "2026-12-07T12:00:00Z",
+ "phase": "evening",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
