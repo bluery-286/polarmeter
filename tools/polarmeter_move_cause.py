@@ -23,6 +23,8 @@ SCHEMA_VERSION = 'polarmeter-move-cause-v1'
 KST = ZoneInfo('Asia/Seoul')
 NY = ZoneInfo('America/New_York')
 MAX_REPORTS = 3
+MAX_CAUSE_LEN = 18
+GENERIC_FIRST = re.compile(r'미국|미|중국|중|일본|한국|국내|유럽|중동|글로벌|세계|해외|아시아|신흥국|대형|기술|반도체|정부|연준|美|中|日|韓')
 MAX_REPORT_AGE = timedelta(hours=14)
 
 MARKETS = (
@@ -82,8 +84,13 @@ def cause_phrases(headline: str) -> list[tuple[str, str]]:
             if not x or NOT_A_CAUSE.search(x) or len(x) > 16:
                 continue
             phrase = f'{x}발 {s}' if index == 0 else (x if s == '소식' else f'{x} {s}')
-            first = re.split(r'[\s·]', x)[0]
-            key = re.sub(r'발$', '', (first if len(first) >= 2 else x.replace(' ', ''))).lower()
+            if len(phrase) > MAX_CAUSE_LEN:
+                continue   # too long for the title: skip the phrase, never the whole block (Codex #98)
+            first = re.sub(r'발$', '', re.split(r'[\s·]', x)[0])
+            # The first word groups '오픈AI발 충격' with '오픈AI 매출 부진'; a place or a generic word is not a cause by
+            # itself, so '미국 금리 우려' and '미국 셧다운 공포' keep their whole phrase as the key (Codex #98).
+            whole = re.sub(r'발$', '', re.sub(r'[\s·]', '', x))
+            key = (first if len(first) >= 2 and not GENERIC_FIRST.fullmatch(first) else whole).lower()
             out.append((key, phrase))
     seen: set[str] = set()
     unique = []
@@ -154,6 +161,7 @@ def _market_block(market: str, keys, start_time: time, zone: ZoneInfo, snapshot:
     noun = cache.KR_INDEX_NOUN if market == 'KR' else cache.US_INDEX_NOUN
     session_start = datetime.combine(session_day, start_time, zone) - timedelta(minutes=30)
     matched = []
+    seen_reports: set[str] = set()
     for report in reports:
         published = _parse(report['publishedAt'])
         if published is None or published < session_start or published > now + timedelta(minutes=10) \
@@ -164,6 +172,10 @@ def _market_block(market: str, keys, start_time: time, zone: ZoneInfo, snapshot:
             continue
         if report_direction(cache, noun, text) != want:
             continue
+        ident = report.get('url') or report['headline']
+        if ident in seen_reports:
+            continue   # a card and its relatedReports can carry the same article: count it once (Codex #98)
+        seen_reports.add(ident)
         matched.append((published, report))
     if not matched:
         return None
@@ -258,6 +270,6 @@ def assert_public_move_cause(block: Any) -> None:
             assert report.get('headline'), 'moveCause report headline'
         cause = item.get('cause')
         if cause is not None:
-            assert 1 <= len(cause.get('ko') or '') <= 18, 'moveCause cause length'
+            assert 1 <= len(cause.get('ko') or '') <= MAX_CAUSE_LEN, 'moveCause cause length'
         for field in ('title', 'note', 'moveText'):
             assert isinstance(item.get(field), Mapping) and item[field].get('ko') and item[field].get('en'), f'moveCause {field}'
