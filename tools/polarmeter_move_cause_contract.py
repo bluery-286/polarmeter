@@ -81,6 +81,22 @@ def main() -> None:
     assert mc.cause_phrases('관세 공포에 코스피 3% 급락') == [('관세', '관세 공포')]
     assert mc.cause_phrases("'상승 출발' 코스피, 'AI 수익성 우려' 재차 불거지자 5% 급락") == [('ai', 'AI 수익성 우려')]
 
+    # 6b. Codex #98: generic first words keep causes apart; an over-long phrase is skipped, not the block;
+    #     a card and its related report with one URL count once.
+    keys = {mc.cause_phrases('미국 금리 우려에 코스피 급락')[0][0], mc.cause_phrases('미국 셧다운 공포에 코스피 급락')[0][0]}
+    assert len(keys) == 2, keys
+    assert mc.cause_phrases('중동 지역 공급망 불안 장기화 우려에 코스피 급락') == []
+    long_day = mc.build_move_cause(snapshot(items=[item('중동 지역 공급망 불안 장기화 우려에 코스피 급락', '2026-12-04T05:59:00Z',
+                                                         'https://e.x/long')]), NOW)
+    mc.assert_public_move_cause(long_day)
+    assert long_day['items'][0]['cause'] is None and long_day['items'][0]['reports'][0]['url'] == 'https://e.x/long', long_day
+    dup = mc.build_move_cause(snapshot(items=[
+        item('관세 공포에 코스피 3% 급락', '2026-12-04T05:00:00Z', 'https://e.x/a', related=[
+            {'headline': '관세 공포에 코스피 3% 급락', 'sourceName': 'QA', 'publishedAt': '2026-12-04T05:00:00Z', 'url': 'https://e.x/a'}]),
+        item('오픈AI발 충격에 코스피 급락', '2026-12-04T05:10:00Z', 'https://e.x/b'),
+        item("'오픈AI 쇼크' 코스피 급락", '2026-12-04T05:20:00Z', 'https://e.x/c')]), NOW)['items'][0]
+    assert dup['reportCount'] == 3 and dup['cause']['key'] == '오픈ai' and dup['cause']['reportCount'] == 2, dup
+
     # 7. Never raises; a quiet day publishes None; the public payload carries the block.
     assert mc.apply_move_cause({'signals': 5, 'news': []}, NOW)['moveCause'] is None
     assert mc.apply_move_cause(snapshot(kospi=0.3, kosdaq=0.2), NOW)['moveCause'] is None
