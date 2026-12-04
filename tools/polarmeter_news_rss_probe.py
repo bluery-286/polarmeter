@@ -1334,6 +1334,32 @@ def has_korean(value: str) -> bool:
     return bool(re.search(r'[가-힣]', value))
 
 
+def source_name_is_ko_or_en(name: str | None) -> bool:
+    """News 12-04: "شبكة تواصل الإخبارية" (Arabic) as the source flipped the whole card meta line right-to-left.
+
+    The app is Korean/English only: a source name may use Hangul, Latin letters, digits and punctuation.
+    Hanja is allowed only beside Hangul or Latin (e.g. "美 경제"); Arabic, Hebrew, Cyrillic, Thai, kana and
+    other scripts mean a feed outlet we cannot show or vouch for.
+    """
+    text = str(name or '')
+    has_ko_or_latin = False
+    has_cjk = False
+    for char in text:
+        if not char.isalpha():
+            continue
+        if ('a' <= char.lower() <= 'z') or '\uac00' <= char <= '\ud7a3' or '\u1100' <= char <= '\u11ff' or '\u3130' <= char <= '\u318f':
+            has_ko_or_latin = True
+            continue
+        if '\u00c0' <= char <= '\u024f':  # accented Latin (Le Monde, Börse)
+            has_ko_or_latin = True
+            continue
+        if '\u4e00' <= char <= '\u9fff':
+            has_cjk = True
+            continue
+        return False
+    return has_ko_or_latin or not has_cjk
+
+
 def is_specific_korean_market_headline(value: str | None) -> bool:
     """Keep source facts when a Korean headline already names a market event."""
     text = clean_text(value or '')
@@ -3157,6 +3183,49 @@ def headline_state(item: dict[str, Any]) -> frozenset[str]:
     return frozenset(name for name, pattern in HEADLINE_STATE_MARKERS.items() if pattern.search(text))
 
 
+# "…관건"- IBK / "…" -하나증권: a quoted house view ends with the house name after a dash.
+REPORT_ATTRIBUTION = re.compile(r'["”\'’]\s*[-–—]\s*([A-Za-z가-힣&][A-Za-z0-9가-힣&.\s]{0,15}?)\s*$')
+# A figure with its unit ("310억", "16조원", "25bp", "0.67%") names one fact; bare numbers ("나스닥100", "21일") do not.
+HEADLINE_FIGURE = re.compile(r'(\d[\d,]*(?:\.\d+)?)\s*(조|억|만|bp|%|달러|원|배)', re.I)
+INDEX_NAME_NUMBER = re.compile(r's\s*&\s*p\s*500|sp500|나스닥\s*100|nasdaq\s*100|코스피\s*200|kospi\s*200|러셀\s*2000|russell\s*2000', re.I)
+
+
+def report_attribution(item: dict[str, Any]) -> str | None:
+    text = str(item.get('originalHeadline') or item.get('headline') or item.get('displayHeadline') or '')
+    match = REPORT_ATTRIBUTION.search(text)
+    return re.sub(r'\s+', '', match.group(1)).lower() if match else None
+
+
+def headline_figures(item: dict[str, Any]) -> frozenset[str]:
+    text = f"{item.get('displayHeadline') or item.get('headline') or ''} {item.get('originalHeadline') or ''}"
+    text = INDEX_NAME_NUMBER.sub(' ', text)
+    return frozenset(f"{number.replace(',', '')}{unit.lower()}" for number, unit in HEADLINE_FIGURE.findall(text))
+
+
+def same_report_or_event(item: dict[str, Any], tokens: set[str], other: dict[str, Any], other_tokens: set[str]) -> bool:
+    """News 12-04: two outlets' copies of one report or one event, worded differently.
+
+    - The same house's quoted view ("…선반영…점도표"- IBK in 이데일리 and 한국경제): same attribution and
+      three or more shared words. One copy may leave out a figure ("25bp"), never state a different one.
+    - The same event with its own figure ("310억 달러" 관세 환급 소송, "16조원" 나스닥100 편입): a shared
+      figure-with-unit, no conflicting figure, and three or more shared words.
+    Direction/stage markers must still agree (checked by the caller).
+    """
+    figures, other_figures = headline_figures(item), headline_figures(other)
+    if not (figures <= other_figures or other_figures <= figures):
+        return False
+    words = {token for token in tokens if not token[0].isdigit()}
+    other_words = {token for token in other_tokens if not token[0].isdigit()}
+    shared_words = words & other_words
+    attribution = report_attribution(item)
+    if attribution and attribution == report_attribution(other):
+        shared_words.discard(attribution)
+        return len(shared_words) >= 3
+    # "2%" or "3배" alone recurs across unrelated wraps; an amount ("310억") or a decimal rate ("0.67%") does not.
+    distinctive = {figure for figure in figures & other_figures if not re.fullmatch(r'\d{1,2}(?:%|배)', figure)}
+    return bool(distinctive) and len(shared_words) >= 3
+
+
 def collapse_near_duplicate_headlines(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """Keep one card per reported event: same-day reports sharing most salient words."""
     kept: list[tuple[dict[str, Any], set[str]]] = []
@@ -3178,12 +3247,16 @@ def collapse_near_duplicate_headlines(items: list[dict[str, Any]]) -> tuple[list
                 continue
             if not other_tokens:
                 continue
+            if state != headline_state(other):
+                continue  # e.g. 상승 출발 vs 하락 마감: an opening and a closing observation
+            if same_report_or_event(item, tokens, other, other_tokens):
+                duplicate = True
+                other['relatedReportCount'] = int(other.get('relatedReportCount') or 1) + 1
+                break
             numbers = {token for token in tokens if token[0].isdigit()}
             other_numbers = {token for token in other_tokens if token[0].isdigit()}
             if numbers != other_numbers:
                 continue  # different counts, rates or dates are different updates
-            if state != headline_state(other):
-                continue  # e.g. 상승 출발 vs 하락 마감: an opening and a closing observation
             shared = tokens & other_tokens
             smaller = min(len(tokens), len(other_tokens)) or 1
             if len(shared) >= 5 and len(shared) / smaller >= 0.7:
@@ -3229,6 +3302,9 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
             headline = item['headline']
             if looks_suspicious_headline(headline):
                 filtered_reasons['SUSPICIOUS_HEADLINE'] = filtered_reasons.get('SUSPICIOUS_HEADLINE', 0) + 1
+                continue
+            if not source_name_is_ko_or_en(item.get('sourceName')):
+                filtered_reasons['NON_KO_EN_SOURCE_NAME'] = filtered_reasons.get('NON_KO_EN_SOURCE_NAME', 0) + 1
                 continue
             safe_url = safe_public_news_url(item.get('url'))
             if not safe_url:
