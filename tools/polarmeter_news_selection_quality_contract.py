@@ -2,12 +2,17 @@
 """Offline contract: generated Korean lines keep source facts; critical stays rare."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from polarmeter_news_rss_probe import (
     CRITICAL_ITEM_LIMIT,
     cap_critical_items,
     collapse_near_duplicate_headlines,
     koreanize_english_headline,
+    normalize_items,
     refine_selection_quality,
+    set_clock,
+    source_name_is_ko_or_en,
     strip_headline_tail,
     translation_keeps_direction_place_and_event,
 )
@@ -63,6 +68,52 @@ def main() -> None:
     ]
     kept, dropped = collapse_near_duplicate_headlines(stages)
     assert dropped == 0 and len(kept) == 3, kept
+    # News 12-04 (마스): one IBK view in 이데일리 and 한국경제, one 310억 달러 refund suit, one 16조원 index inclusion.
+    copies = [
+        ({**same, 'headline': '"12월 FOMC 25bp 인상은 선반영…점도표 매파적 여부 관건"- IBK', 'sourceName': '이데일리'},
+         {**same, 'headline': '"FOMC 금리 인상은 선반영…관건은 내년 점도표"-IBK', 'sourceName': '한국경제'}),
+        ({**same, 'headline': "美트럼프 행정부 보복관세, '310억 달러' 환급 요구 집단소송 직면", 'sourceName': '더구루'},
+         {**same, 'headline': '트럼프 10% 글로벌 관세 환급 집단소송…310억달러 규모', 'sourceName': '이데일리'}),
+        ({**same, 'headline': '앤트로픽, 21일 나스닥100 편입…"패시브 펀드 수요 16조원"', 'sourceName': '매일경제'},
+         {**same, 'headline': '앤스로픽, 상장 한 달 만에 나스닥100…"16조원 매수 수요"', 'sourceName': '마켓인'}),
+    ]
+    for first, second in copies:
+        kept, dropped = collapse_near_duplicate_headlines([first, second])
+        assert dropped == 1 and len(kept) == 1 and kept[0]['relatedReportCount'] == 2, (first['headline'], kept)
+    different = [
+        # Two houses' views on the same meeting are two views.
+        ({**same, 'headline': '"금리 인상은 선반영…관건은 점도표"- IBK', 'sourceName': 'A'},
+         {**same, 'headline': '"금리 인하 신중…관건은 점도표"- 하나증권', 'sourceName': 'B'}),
+        # A shared bare "2%" is not one event; a different amount is a different update.
+        ({**same, 'headline': '코스피 2% 상승 마감…외국인 순매수', 'sourceName': 'A'},
+         {**same, 'headline': '코스피 2% 상승 마감…기관 순매도', 'sourceName': 'B'}),
+        ({**same, 'headline': '관세 환급 집단소송 310억 달러 규모 트럼프', 'sourceName': 'A'},
+         {**same, 'headline': '관세 환급 집단소송 500억 달러 규모 트럼프', 'sourceName': 'B'}),
+        # The same house quoting a different figure is a new call.
+        ({**same, 'headline': '"12월 25bp 인상 선반영…점도표 관건"- IBK', 'sourceName': 'A'},
+         {**same, 'headline': '"12월 50bp 인상 선반영…점도표 관건"- IBK', 'sourceName': 'B'}),
+    ]
+    for first, second in different:
+        kept, dropped = collapse_near_duplicate_headlines([first, second])
+        assert dropped == 0 and len(kept) == 2, (first['headline'], kept)
+
+    # News 12-04 (마스): an Arabic outlet name turned the card's source line right-to-left.
+    for name in ['شبكة تواصل الإخبارية', 'РИА Новости', '日本経済新聞', 'ข่าวหุ้น']:
+        assert not source_name_is_ko_or_en(name), name
+    for name in ['한국경제', 'Bloomberg.com', 'news.sbs.co.kr', 'Le Monde', 'MTN 머니투데이방송', '美 경제신문', '']:
+        assert source_name_is_ko_or_en(name), name
+    set_clock(datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc))
+    try:
+        oil = '호르무즈 유조선 피격에 유가 상승…WTI 0.67% 오른 86.99달러'
+        feed = [{'label': 'fixture', 'items': [
+            {'headline': oil, 'url': 'https://example.com/ar', 'sourceName': 'شبكة تواصل الإخبارية', 'publishedAt': '2026-12-04T00:40:01Z'},
+            {'headline': oil, 'url': 'https://example.com/ko', 'sourceName': '연합뉴스', 'publishedAt': '2026-12-04T00:40:01Z'},
+        ]}]
+        items, diagnostics = normalize_items(feed, 30)
+        assert [item['sourceName'] for item in items] == ['연합뉴스'], items
+        assert diagnostics['filteredReasons'].get('NON_KO_EN_SOURCE_NAME') == 1, diagnostics
+    finally:
+        set_clock(None)
     print('PASS news selection quality: source-faithful translations, rare critical badge, one card per report')
 
 
