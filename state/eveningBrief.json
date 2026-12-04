@@ -1,6 +1,10 @@
 {
  "current": {
-  "actual": null,
+  "actual": {
+   "afterOpenPct": -0.74,
+   "closePct": -1.47,
+   "source": "yahoo_gspc"
+  },
   "call": "down",
   "copy": {
    "caveat": {
@@ -26,6 +30,10 @@
     "en": "Overnight chips and Korea ETF moves feed tomorrow's 8:05 morning forecast.",
     "ko": "밤사이 반도체와 한국 관련 ETF 흐름은 내일 아침 8:05 꽁치 예보에 이어서 반영돼요."
    },
+   "result": {
+    "en": "S&P 500 closed −1.47% · start held",
+    "ko": "S&P 500 −1.47% 마감 · 출발 방향을 지켰어요"
+   },
    "start": {
     "en": "S&P futures −0.58% · Nasdaq futures −1.81% (21:16 KST, vs previous close)",
     "ko": "S&P 선물 −0.58% · 나스닥 선물 −1.81% (21:16 기준, 전날 마감 대비)"
@@ -41,10 +49,10 @@
   },
   "issuedAt": "2026-12-04T12:16:56Z",
   "origin": "live",
-  "outcome": null,
+  "outcome": "held",
   "prevSession": "2026-12-03",
   "restReason": null,
-  "state": "issued",
+  "state": "scored",
   "stats": {
    "afterOpenSameShare": 0.555,
    "band": "0.5-0.8",
@@ -60,7 +68,7 @@
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-04T12:16:56Z",
+ "generatedAt": "2026-12-04T21:21:39Z",
  "ledger": [
   {
    "actual": {
@@ -993,7 +1001,11 @@
    "targetSession": "2026-12-03"
   },
   {
-   "actual": null,
+   "actual": {
+    "afterOpenPct": -0.74,
+    "closePct": -1.47,
+    "source": "yahoo_gspc"
+   },
    "call": "down",
    "inputs": {
     "esPct": -0.58,
@@ -1001,10 +1013,10 @@
    },
    "issuedAt": "2026-12-04T12:16:56Z",
    "origin": "live",
-   "outcome": null,
+   "outcome": "held",
    "prevSession": "2026-12-03",
    "restReason": null,
-   "state": "issued",
+   "state": "scored",
    "stats": {
     "afterOpenSameShare": 0.555,
     "band": "0.5-0.8",
@@ -1019,7 +1031,7 @@
  ],
  "modelVersion": "us-start-hold-v1",
  "nextIssueAt": "2026-12-07T12:00:00Z",
- "phase": "evening",
+ "phase": "scored",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
@@ -1029,17 +1041,17 @@
    "held": 0
   },
   "liveTotal": {
-   "calls": 13,
+   "calls": 14,
    "flat": 1,
    "flipped": 2,
-   "held": 10
+   "held": 11
   },
   "recent": {
    "calls": 20,
    "flat": 1,
    "flipped": 3,
    "held": 16,
-   "liveCalls": 13
+   "liveCalls": 14
   }
  },
  "status": "ok"
