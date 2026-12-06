@@ -105,7 +105,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-04T21:51:23Z",
+ "generatedAt": "2026-12-06T09:55:09Z",
  "ledger": [
   {
    "actual": {
@@ -1824,12 +1824,26 @@
    "openHits": 327,
    "to": "2026-11-06"
   },
+  "bySize": {
+   "bigAbsPct": 1.0,
+   "bigCalls": 12,
+   "bigDays": 13,
+   "bigHits": 12,
+   "misses": 3,
+   "smallAbsPct": 0.5,
+   "smallMisses": 3
+  },
   "live": {
    "calls": 17,
    "carried": {
+    "bigCalls": 0,
+    "bigDays": 0,
+    "bigHits": 0,
     "calls": 0,
+    "misses": 0,
     "openHits": 0,
-    "since": null
+    "since": null,
+    "smallMisses": 0
    },
    "openHits": 14,
    "since": "2026-11-09"
