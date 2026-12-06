@@ -488,6 +488,48 @@ def check_case8_scorecard() -> None:
     assert len(run('2026-09-01T07:00:00', voided)['scorecard']['recent']['marks']) == 20
 
 
+def check_case8b_score_by_move_size() -> None:
+    """마스 12-06 #8·#2: real forecasts split by the open move; a dropped row keeps counting through carried."""
+    previous = make_rows(10, 4, 6, live_from=0)
+    rows = previous['ledger']
+    sizes = {0: -1.5, 1: -0.4, 2: -0.5, 3: -2.0, 4: 0.3, 5: 1.2, 6: 0.2, 7: 2.0, 8: -1.1, 9: 0.6}
+    for i, pct in sizes.items():
+        rows[i]['actual']['openPct'] = pct
+    rows[9]['origin'] = 'backfill'   # a recomputed day never counts
+    silent = deepcopy(rows[8])            # Codex #101: a day with no forecast issued is not a no-call day
+    silent.update({'targetSession': '2026-08-01', 'state': 'no_forecast', 'predicted': None, 'result': None})
+    silent['actual']['openPct'] = 3.0
+    rows.append(silent)
+    by_key = {r['targetSession']: r for r in rows}
+    sized = mf.build_scorecard(by_key, {}, {})['bySize']
+    # calls are rows 0-5 (hits 0-3, misses 4-5); big = |open| >= 1: rows 0,3 (hits), 5 (miss), 7, 8 (no call)
+    assert sized == {'bigAbsPct': 1.0, 'smallAbsPct': 0.5, 'bigDays': 5, 'bigCalls': 3, 'bigHits': 2,
+                     'misses': 2, 'smallMisses': 1}, sized
+    # Rows that fall out of the ledger are carried, so the totals do not shrink.
+    carried = mf.trim_ledger(dict(by_key), {})
+    assert carried == {'since': None, 'calls': 0, 'openHits': 0}, carried   # 10 rows: nothing falls out
+    kept = dict(by_key)
+    first = sorted(kept)[:3]
+    carried = {'since': None, 'calls': 0, 'openHits': 0}
+    for key in first:
+        row = kept.pop(key)
+        if row['state'] == 'no_forecast':   # trim_ledger carries scored rows only
+            continue
+        carried['calls'] += row['result']['openHit'] is not None
+        carried['openHits'] += row['result']['openHit'] is True
+        for k, v in mf.size_counts([row]).items():
+            carried[k] = carried.get(k, 0) + v
+    again_block = mf.build_scorecard(kept, carried, {})
+    assert again_block['bySize'] == sized, (again_block['bySize'], sized)
+    # Codex #101: the published carried totals hold the size counts, so the next run starts from them.
+    assert {k: again_block['live']['carried'][k] for k in mf.SIZE_KEYS} == {k: carried[k] for k in mf.SIZE_KEYS}
+    # A public block's carried totals come back through load_previous.
+    block = {'schemaVersion': mf.SCHEMA_VERSION, 'ledger': [], 'current': None,
+             'scorecard': {'live': {'carried': {**carried, 'since': first[0]}}}}
+    _, restored, _ = mf.load_previous({'morningForecast': block})
+    assert {k: restored[k] for k in mf.SIZE_KEYS} == {k: carried[k] for k in mf.SIZE_KEYS}, restored
+
+
 def check_case9_ledger_size_and_backfill() -> None:
     first = run('2026-11-06T06:45:00')  # no previous public snapshot
     old = [r for r in first['ledger'] if r['origin'] == 'backfill']
@@ -506,6 +548,7 @@ def check_case9_ledger_size_and_backfill() -> None:
     assert carried['calls'] > 0 and carried['since'] == previous['ledger'][0]['targetSession'], (carried, len(dropped))
     again = run('2026-11-06T08:00:00', block)
     assert again['scorecard']['live']['carried'] == carried, 'carried totals must not grow twice'
+    assert set(mf.SIZE_KEYS) <= set(carried) and again['scorecard']['bySize'] == block['scorecard']['bySize'], carried
     assert len(again['ledger']) == 60
 
 
@@ -929,6 +972,7 @@ def main() -> None:
     check_case6_friday_to_monday()
     check_case7_scoring()
     check_case8_scorecard()
+    check_case8b_score_by_move_size()
     check_case9_ledger_size_and_backfill()
     check_case10_failures()
     check_pause()
