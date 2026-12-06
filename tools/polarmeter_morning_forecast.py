@@ -651,7 +651,7 @@ def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str,
     firsts = [r['targetSession'] for r in rows.values() if r.get('origin') == 'live' and r['state'] != 'pending']
     since_candidates = [s for s in [carried.get('since')] + firsts if s]
     walk = model.get('walkForward') or {}
-    sized = size_counts([r for r in rows.values() if r.get('origin') == 'live' and r['state'] in SCORED_STATES + ('no_forecast',)])
+    sized = size_counts([r for r in rows.values() if r.get('origin') == 'live' and r['state'] in SCORED_STATES])
     for key in SIZE_KEYS:
         sized[key] += int(carried.get(key) or 0)
     return {
@@ -664,7 +664,8 @@ def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str,
         'live': {'since': min(since_candidates) if since_candidates else None,
                  'calls': carried_calls + live_marks.count('hit') + live_marks.count('miss'),
                  'openHits': carried_hits + live_marks.count('hit'),
-                 'carried': {'since': carried.get('since'), 'calls': carried_calls, 'openHits': carried_hits}},
+                 'carried': {'since': carried.get('since'), 'calls': carried_calls, 'openHits': carried_hits,
+                             **{key: int(carried.get(key) or 0) for key in SIZE_KEYS}}},
         'backtest': {'from': walk.get('from'), 'to': walk.get('to'), 'days': walk.get('days'), 'calls': walk.get('calls'),
                      'openHits': walk.get('openHits'), 'noCallDays': walk.get('noCallDays')},
         # 마스 12-06 #8·#2: real forecasts only, split by the size of the open move
@@ -685,7 +686,6 @@ def trim_ledger(rows: dict[str, dict[str, Any]], carried: dict[str, Any]) -> dic
             mark = row_mark(row)
             carried['calls'] = int(carried.get('calls') or 0) + (mark in ('hit', 'miss'))
             carried['openHits'] = int(carried.get('openHits') or 0) + (mark == 'hit')
-        if row.get('origin') == 'live' and row['state'] in SCORED_STATES + ('no_forecast',):
             for key, value in size_counts([row]).items():
                 carried[key] = int(carried.get(key) or 0) + value
     return carried
