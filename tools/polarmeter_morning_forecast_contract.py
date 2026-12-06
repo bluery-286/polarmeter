@@ -488,6 +488,40 @@ def check_case8_scorecard() -> None:
     assert len(run('2026-09-01T07:00:00', voided)['scorecard']['recent']['marks']) == 20
 
 
+def check_case8b_score_by_move_size() -> None:
+    """마스 12-06 #8·#2: real forecasts split by the open move; a dropped row keeps counting through carried."""
+    previous = make_rows(10, 4, 6, live_from=0)
+    rows = previous['ledger']
+    sizes = {0: -1.5, 1: -0.4, 2: -0.5, 3: -2.0, 4: 0.3, 5: 1.2, 6: 0.2, 7: 2.0, 8: -1.1, 9: 0.6}
+    for i, pct in sizes.items():
+        rows[i]['actual']['openPct'] = pct
+    rows[9]['origin'] = 'backfill'   # a recomputed day never counts
+    by_key = {r['targetSession']: r for r in rows}
+    sized = mf.build_scorecard(by_key, {}, {})['bySize']
+    # calls are rows 0-5 (hits 0-3, misses 4-5); big = |open| >= 1: rows 0,3 (hits), 5 (miss), 7, 8 (no call)
+    assert sized == {'bigAbsPct': 1.0, 'smallAbsPct': 0.5, 'bigDays': 5, 'bigCalls': 3, 'bigHits': 2,
+                     'misses': 2, 'smallMisses': 1}, sized
+    # Rows that fall out of the ledger are carried, so the totals do not shrink.
+    carried = mf.trim_ledger(dict(by_key), {})
+    assert carried == {'since': None, 'calls': 0, 'openHits': 0}, carried   # 10 rows: nothing falls out
+    kept = dict(by_key)
+    first = sorted(kept)[:3]
+    carried = {'since': None, 'calls': 0, 'openHits': 0}
+    for key in first:
+        row = kept.pop(key)
+        carried['calls'] += row['result']['openHit'] is not None
+        carried['openHits'] += row['result']['openHit'] is True
+        for k, v in mf.size_counts([row]).items():
+            carried[k] = carried.get(k, 0) + v
+    again = mf.build_scorecard(kept, carried, {})['bySize']
+    assert again == sized, (again, sized)
+    # A public block's carried totals come back through load_previous.
+    block = {'schemaVersion': mf.SCHEMA_VERSION, 'ledger': [], 'current': None,
+             'scorecard': {'live': {'carried': {**carried, 'since': first[0]}}}}
+    _, restored, _ = mf.load_previous({'morningForecast': block})
+    assert {k: restored[k] for k in mf.SIZE_KEYS} == {k: carried[k] for k in mf.SIZE_KEYS}, restored
+
+
 def check_case9_ledger_size_and_backfill() -> None:
     first = run('2026-11-06T06:45:00')  # no previous public snapshot
     old = [r for r in first['ledger'] if r['origin'] == 'backfill']
@@ -929,6 +963,7 @@ def main() -> None:
     check_case6_friday_to_monday()
     check_case7_scoring()
     check_case8_scorecard()
+    check_case8b_score_by_move_size()
     check_case9_ledger_size_and_backfill()
     check_case10_failures()
     check_pause()

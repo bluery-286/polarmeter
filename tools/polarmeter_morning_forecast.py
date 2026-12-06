@@ -215,6 +215,8 @@ SUSPECT_ABS_PCT = 15.0
 STRONG_WORD_MIN_PCT = 1.5   # QA 2026-11-21 P1-3: "크게" headline only from this expected open size
 VOID_AFTER_TRADING_DAYS = 3
 PAUSE_MIN_CALLS = 10
+BIG_MOVE_ABS_PCT = 1.0     # 마스 12-06 #8: 성적표의 '큰 장' (시가가 이만큼 넘게 움직인 날)
+SMALL_MOVE_ABS_PCT = 0.5   # 마스 12-06 #2: 빗나간 날 중 시가 움직임이 이 안쪽인 날
 PAUSE_BELOW_HIT_RATE = 0.6
 OPEN_TIME_KST = time(9, 0)
 CLOSE_TIME_KST = time(15, 30)
@@ -491,6 +493,7 @@ def load_previous(previous_public: Mapping[str, Any] | None) -> tuple[dict[str, 
     live = ((block.get('scorecard') or {}).get('live') or {}).get('carried')
     if isinstance(live, dict):
         carried = {'since': live.get('since'), 'calls': int(live.get('calls') or 0), 'openHits': int(live.get('openHits') or 0)}
+        carried.update({key: int(live.get(key) or 0) for key in SIZE_KEYS})
     return rows, carried, block
 
 
@@ -617,6 +620,27 @@ def window_counts(window: list[Mapping[str, Any]]) -> dict[str, Any]:
             'marks': marks}
 
 
+SIZE_KEYS = ('bigDays', 'bigCalls', 'bigHits', 'misses', 'smallMisses')
+
+
+def size_counts(rows: list[Mapping[str, Any]]) -> dict[str, int]:
+    """Live rows by how far the KOSPI open moved: big-move days (any call, or none) and how many misses were small."""
+    out = dict.fromkeys(SIZE_KEYS, 0)
+    for row in rows:
+        open_pct = (row.get('actual') or {}).get('openPct')
+        if not isinstance(open_pct, (int, float)):
+            continue
+        mark = row_mark(row)
+        if abs(open_pct) >= BIG_MOVE_ABS_PCT:
+            out['bigDays'] += 1
+            out['bigCalls'] += mark in ('hit', 'miss')
+            out['bigHits'] += mark == 'hit'
+        if mark == 'miss':
+            out['misses'] += 1
+            out['smallMisses'] += abs(open_pct) <= SMALL_MOVE_ABS_PCT
+    return out
+
+
 def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str, Any], model: Mapping[str, Any]) -> dict[str, Any]:
     window = recent_window(rows)
     marks = [row_mark(r) for r in window]
@@ -627,6 +651,9 @@ def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str,
     firsts = [r['targetSession'] for r in rows.values() if r.get('origin') == 'live' and r['state'] != 'pending']
     since_candidates = [s for s in [carried.get('since')] + firsts if s]
     walk = model.get('walkForward') or {}
+    sized = size_counts([r for r in rows.values() if r.get('origin') == 'live' and r['state'] in SCORED_STATES + ('no_forecast',)])
+    for key in SIZE_KEYS:
+        sized[key] += int(carried.get(key) or 0)
     return {
         'recent': {'sessions': len(window), 'calls': marks.count('hit') + marks.count('miss'), 'openHits': marks.count('hit'),
                    'closeCalls': sum(c is not None for c in close_results), 'closeHits': sum(c is True for c in close_results),
@@ -640,6 +667,8 @@ def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str,
                  'carried': {'since': carried.get('since'), 'calls': carried_calls, 'openHits': carried_hits}},
         'backtest': {'from': walk.get('from'), 'to': walk.get('to'), 'days': walk.get('days'), 'calls': walk.get('calls'),
                      'openHits': walk.get('openHits'), 'noCallDays': walk.get('noCallDays')},
+        # 마스 12-06 #8·#2: real forecasts only, split by the size of the open move
+        'bySize': {'bigAbsPct': BIG_MOVE_ABS_PCT, 'smallAbsPct': SMALL_MOVE_ABS_PCT, **sized},
     }
 
 
@@ -656,6 +685,9 @@ def trim_ledger(rows: dict[str, dict[str, Any]], carried: dict[str, Any]) -> dic
             mark = row_mark(row)
             carried['calls'] = int(carried.get('calls') or 0) + (mark in ('hit', 'miss'))
             carried['openHits'] = int(carried.get('openHits') or 0) + (mark == 'hit')
+        if row.get('origin') == 'live' and row['state'] in SCORED_STATES + ('no_forecast',):
+            for key, value in size_counts([row]).items():
+                carried[key] = int(carried.get(key) or 0) + value
     return carried
 
 
