@@ -67,7 +67,10 @@ SCORED_FOR_MORNING = ('issued', 'open_scored', 'closed_scored')
 # on only with 형's OK, after the app ships its evening switch (topics `kr_us_evening_{ko|en}`, default off).
 # 2026-11-21 형 OK ("푸시 알람기능 개선해서 업데이트하자 휴대폰 푸시알림은 기본을 On으로"): listed. App 1.0.27 turns
 # the evening switch on by default; 1.0.23-1.0.26 users receive it only if they switched it on themselves.
-EVENING_PUSH_LISTED = True
+# 2026-12-07 형 "새 버전까지 저녁 푸시 멈춤"(클본부장 전달): 정보통신망법 50조③ 야간 전송. 1.0.27부터 저녁 알림이 기본 켬이라
+# '사용자가 요청한 정보'로 보기 어려워, 야간 수신 동의 화면이 들어간 새 앱 버전까지 저녁 푸시를 보내지 않는다.
+# 앱 홈의 저녁 카드(eveningBrief 블록)·아침·채점 푸시는 그대로. 되돌리기: 이 줄을 True로.
+EVENING_PUSH_LISTED = False
 TITLE_EVENING = {'ko': '꽁치 저녁 브리핑 · 미국장', 'en': 'Ggongchi evening · US tonight'}
 EVENING_TITLE_SPLIT = '미국장, '
 EVENING_QUIET_KO = '오늘 밤은 출발 방향이 뚜렷하지 않아요'

@@ -539,12 +539,12 @@ def check_evening_prepared_not_listed() -> None:
     block = ebc.sample_evening_block()
     snap = {'eveningBrief': block}
     issued = datetime.fromisoformat(block['current']['issuedAt'].replace('Z', '+00:00'))
-    assert po.EVENING_PUSH_LISTED is True, 'the evening notification is listed (형 OK 2026-11-21)'
+    assert po.EVENING_PUSH_LISTED is False, 'the evening notification is paused until the consent version (형 2026-12-07)'
     po.EVENING_PUSH_LISTED = False
     try:
         assert po.build_items(snap, issued) == [], 'switch off: nothing listed'
     finally:
-        po.EVENING_PUSH_LISTED = True
+        po.EVENING_PUSH_LISTED = False
     item = po.evening_item(snap, issued)
     assert item and not po.item_problems(item), (item, item and po.item_problems(item))
     assert item['id'] == 'us_evening:2026-11-10' and item['topics'] == ['kr_us_evening_ko', 'kr_us_evening_en']
@@ -573,7 +573,7 @@ def check_evening_prepared_not_listed() -> None:
     try:
         assert ids(po.build_items(snap, issued)) == ['us_evening:2026-11-10']
     finally:
-        po.EVENING_PUSH_LISTED = True
+        po.EVENING_PUSH_LISTED = False
 
 
 def check_wired_after_coach_brief() -> None:
