@@ -1,6 +1,6 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-06T22:26:12Z",
+ "generatedAt": "2026-12-07T00:16:14Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-04",
@@ -310,7 +310,7 @@
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
- "status": "ready",
+ "status": "partial",
  "track": {
   "dayLog": {
    "kr": {
@@ -1030,5 +1030,7 @@
    }
   }
  },
- "waiting": null
+ "waiting": {
+  "kr": "kr_open_missing"
+ }
 }
