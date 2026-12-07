@@ -1,44 +1,29 @@
 {
  "anchorTimeKst": "00:00",
  "basis": "kst_calendar_day_latest_settled_market_session",
- "comparisonDateKst": "2026-12-06",
- "currentDateKst": "2026-12-07",
+ "comparisonDateKst": "2026-12-07",
+ "currentDateKst": "2026-12-08",
  "dailyDelta": {
   "kr": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-06T14:26:04.981743Z",
-   "comparisonDateKst": "2026-12-06",
-   "currentScore": 46,
-   "delta": 11,
-   "previousScore": 35
+   "comparisonAsOf": "2026-12-07T14:47:09.086537Z",
+   "comparisonDateKst": "2026-12-07",
+   "currentScore": 45,
+   "delta": -1,
+   "previousScore": 46
   },
   "reason": null,
   "status": "ready",
   "us": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-06T14:26:04.981743Z",
-   "comparisonDateKst": "2026-12-06",
-   "currentScore": 39,
-   "delta": 9,
-   "previousScore": 30
+   "comparisonAsOf": "2026-12-07T14:47:09.086537Z",
+   "comparisonDateKst": "2026-12-07",
+   "currentScore": 38,
+   "delta": 4,
+   "previousScore": 34
   }
  },
  "items": [
-  {
-   "asOf": "2026-12-01T14:46:56.963356Z",
-   "dateKst": "2026-12-01",
-   "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-01T14:46:56.963356Z",
-   "krLabel": "중립 · 관망",
-   "krScore": 52,
-   "krSettled": true,
-   "sessionType": "after_market",
-   "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-01T14:17:07.813801Z",
-   "usLabel": "중립 · 관망",
-   "usScore": 55,
-   "usSettled": true
-  },
   {
    "asOf": "2026-12-02T14:47:05.816491Z",
    "dateKst": "2026-12-02",
@@ -128,9 +113,24 @@
    "usLabel": "냉각 · 리스크 높음",
    "usScore": 34,
    "usSettled": true
+  },
+  {
+   "asOf": "2026-12-07T15:02:10.383075Z",
+   "dateKst": "2026-12-08",
+   "inputPolicyVersion": "last-close-session-v1",
+   "krAsOf": "2026-12-07T15:02:10.383075Z",
+   "krLabel": "중립 · 관망",
+   "krScore": 45,
+   "krSettled": true,
+   "sessionType": "pre_market",
+   "source": "score_core_v2_normal_freshness",
+   "usAsOf": "2026-12-07T14:16:57.094884Z",
+   "usLabel": "냉각 · 리스크 높음",
+   "usScore": 34,
+   "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-07T14:47:09.086537Z",
+ "updatedAt": "2026-12-07T15:02:10.383075Z",
  "version": "temperature-history-v1"
 }
