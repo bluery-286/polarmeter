@@ -72,8 +72,8 @@
     "tone": "plus"
    },
    "resultHeadline": {
-    "en": "Today went as forecast",
-    "ko": "오늘은 예보대로였어요"
+    "en": "Dec 8 went as forecast",
+    "ko": "12월 8일은 예보대로였어요"
    },
    "resultRows": [
     {
@@ -126,17 +126,17 @@
     }
    ],
    "resultTitle": {
-    "en": "Forecast result",
-    "ko": "오늘 예보 결과"
+    "en": "Dec 8 forecast result",
+    "ko": "12월 8일 예보 결과"
    },
    "say": {
-    "en": "Today went as forecast. The open was −2.1%, inside the expected range.",
+    "en": "Dec 8 went as forecast. The open was −2.1%, inside the expected range.",
     "id": "H7",
-    "ko": "오늘은 예보대로였어요. 시가 −2.1%, 예상 범위 안이에요."
+    "ko": "12월 8일은 예보대로였어요. 시가 −2.1%, 예상 범위 안이에요."
    },
    "title": {
-    "en": "Korea is likely to open lower",
-    "ko": "오늘 한국장, 내려서 시작할 가능성이 높아요"
+    "en": "Dec 8: Korea is likely to open lower",
+    "ko": "12월 8일 한국장, 내려서 시작할 가능성이 높아요"
    }
   },
   "inputs": {
@@ -177,7 +177,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-08T06:46:14Z",
+ "generatedAt": "2026-12-08T15:02:00Z",
  "ledger": [
   {
    "actual": {
@@ -1937,7 +1937,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-08T21:45:00Z",
- "phase": "kr_closed",
+ "phase": "us_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
