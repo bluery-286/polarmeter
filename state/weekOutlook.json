@@ -1,37 +1,36 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-08T21:16:39Z",
+ "generatedAt": "2026-12-08T22:16:37Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-08",
    "close": {
-    "basis": "sp_futures_since_kr_close",
+    "basis": "morning_forecast",
     "call": "none",
-    "futuresPct": -0.12,
-    "hitPct": 56.5,
+    "hitPct": null,
     "lean": "down",
-    "sampleDays": 443,
+    "sampleDays": null,
     "tier": "none"
    },
    "days": [
     {
      "closed": false,
-     "conePct": 10.54,
+     "conePct": 8.52,
      "date": "2026-12-09",
-     "rangePct": 6.15,
+     "rangePct": 4.61,
      "sessionsAhead": 0,
      "stageRecord": {
-      "meanAbsPct": 1.77,
-      "over2Pct": 29.1
+      "meanAbsPct": 1.82,
+      "over2Pct": 30.5
      },
      "swingStage": 4,
      "weekday": 2
     },
     {
      "closed": false,
-     "conePct": 14.86,
+     "conePct": 13.48,
      "date": "2026-12-10",
-     "rangePct": 6.11,
+     "rangePct": 6.09,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.76,
@@ -42,9 +41,9 @@
     },
     {
      "closed": false,
-     "conePct": 17.63,
+     "conePct": 16.47,
      "date": "2026-12-11",
-     "rangePct": 5.54,
+     "rangePct": 5.52,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
@@ -67,9 +66,9 @@
     },
     {
      "closed": false,
-     "conePct": 20.04,
+     "conePct": 19.01,
      "date": "2026-12-14",
-     "rangePct": 5.55,
+     "rangePct": 5.54,
      "sessionsAhead": 3,
      "stageRecord": {
       "meanAbsPct": 1.72,
@@ -80,7 +79,7 @@
     },
     {
      "closed": false,
-     "conePct": 21.94,
+     "conePct": 21.0,
      "date": "2026-12-15",
      "rangePct": 5.22,
      "sessionsAhead": 4,
@@ -92,9 +91,16 @@
      "weekday": 1
     }
    ],
-   "issuedAt": "2026-12-08T15:17:09Z",
-   "open": null,
-   "slot": "0010",
+   "issuedAt": "2026-12-08T22:16:37Z",
+   "open": {
+    "basis": "morning_forecast",
+    "call": "none",
+    "hitPct": null,
+    "lean": "down",
+    "sampleDays": null,
+    "tier": "none"
+   },
+   "slot": "0650",
    "target": "2026-12-09"
   },
   "us": {
@@ -1195,6 +1201,14 @@
       "open": null,
       "rangePct": 6.15,
       "slot": "0010",
+      "stage": 4
+     },
+     {
+      "at": "2026-12-08T22:16:37Z",
+      "close": "none",
+      "open": "none",
+      "rangePct": 4.61,
+      "slot": "0650",
       "stage": 4
      }
     ],
