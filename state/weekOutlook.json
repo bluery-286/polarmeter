@@ -1,16 +1,16 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-09T00:15:02Z",
+ "generatedAt": "2026-12-09T00:31:13Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-08",
    "close": {
-    "basis": "morning_forecast",
-    "call": "none",
-    "hitPct": null,
+    "basis": "actual_open",
+    "call": "down",
+    "hitPct": 90.2,
     "lean": "down",
-    "sampleDays": null,
-    "tier": "none"
+    "sampleDays": 3620,
+    "tier": "clear"
    },
    "days": [
     {
@@ -91,16 +91,17 @@
      "weekday": 1
     }
    ],
-   "issuedAt": "2026-12-08T22:16:37Z",
+   "issuedAt": "2026-12-09T00:31:13Z",
    "open": {
-    "basis": "morning_forecast",
-    "call": "none",
-    "hitPct": null,
+    "actualPct": -1.63,
+    "basis": "us_session",
+    "call": "down",
+    "hitPct": 86.2,
     "lean": "down",
-    "sampleDays": null,
-    "tier": "none"
+    "sampleDays": 2620,
+    "tier": "lean"
    },
-   "slot": "0650",
+   "slot": "0905",
    "target": "2026-12-09"
   },
   "us": {
@@ -310,7 +311,7 @@
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
- "status": "partial",
+ "status": "ready",
  "track": {
   "dayLog": {
    "kr": {
@@ -535,6 +536,24 @@
     "market": "us",
     "slot": "close",
     "to": 3
+   },
+   {
+    "at": "2026-12-09T00:31:13Z",
+    "date": "2026-12-09",
+    "from": "none",
+    "kind": "open",
+    "market": "kr",
+    "slot": "0905",
+    "to": "down:lean"
+   },
+   {
+    "at": "2026-12-09T00:31:13Z",
+    "date": "2026-12-09",
+    "from": "none",
+    "kind": "close",
+    "market": "kr",
+    "slot": "0905",
+    "to": "down:clear"
    }
   ],
   "rows": [
@@ -1218,6 +1237,14 @@
       "rangePct": 4.61,
       "slot": "0650",
       "stage": 4
+     },
+     {
+      "at": "2026-12-09T00:31:13Z",
+      "close": "down:clear",
+      "open": "down:lean",
+      "rangePct": 4.61,
+      "slot": "0905",
+      "stage": 4
      }
     ],
     "market": "kr",
@@ -1305,7 +1332,5 @@
    }
   }
  },
- "waiting": {
-  "kr": "kr_open_missing"
- }
+ "waiting": null
 }
