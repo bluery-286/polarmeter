@@ -1,8 +1,8 @@
 {
  "current": {
   "actual": {
-   "closePct": null,
-   "intradayPct": null,
+   "closePct": -1.27,
+   "intradayPct": 0.37,
    "openPct": -1.63,
    "source": "naver_index_price"
   },
@@ -34,6 +34,69 @@
    "openResult": {
     "en": "Open −1.6%: no call made",
     "ko": "시가 −1.6%, 방향 예보 없음"
+   },
+   "resultBadge": {
+    "en": "No call",
+    "ko": "방향 없음",
+    "tone": "neutral"
+   },
+   "resultHeadline": {
+    "en": "No call today",
+    "ko": "오늘은 방향을 내지 않았어요"
+   },
+   "resultRows": [
+    {
+     "actual": {
+      "en": "−1.6%",
+      "ko": "−1.6%"
+     },
+     "forecast": {
+      "en": "No call",
+      "ko": "방향 없음"
+     },
+     "hit": null,
+     "key": "open",
+     "label": {
+      "en": "Open direction",
+      "ko": "시가 방향"
+     }
+    },
+    {
+     "actual": {
+      "en": "−1.6%",
+      "ko": "−1.6%"
+     },
+     "forecast": {
+      "en": "—",
+      "ko": "—"
+     },
+     "hit": null,
+     "key": "open_size",
+     "label": {
+      "en": "Open size",
+      "ko": "시가 크기"
+     }
+    },
+    {
+     "actual": {
+      "en": "−1.3%",
+      "ko": "−1.3%"
+     },
+     "forecast": {
+      "en": "Not forecast",
+      "ko": "예보 안 함"
+     },
+     "hit": null,
+     "key": "close",
+     "label": {
+      "en": "Close direction",
+      "ko": "종가 방향"
+     }
+    }
+   ],
+   "resultTitle": {
+    "en": "Forecast result",
+    "ko": "오늘 예보 결과"
    },
    "say": {
     "en": "On days with a signal this weak the close direction was right only 56% of the time. I will not pretend to call it.",
@@ -73,7 +136,7 @@
    "openHit": null,
    "openInBand": null
   },
-  "state": "open_scored",
+  "state": "closed_scored",
   "targetSession": "2026-12-09",
   "usSessions": [
    "2026-12-08"
@@ -83,7 +146,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-09T00:15:02Z",
+ "generatedAt": "2026-12-09T07:01:38Z",
  "ledger": [
   {
    "actual": {
@@ -1842,8 +1905,8 @@
   },
   {
    "actual": {
-    "closePct": null,
-    "intradayPct": null,
+    "closePct": -1.27,
+    "intradayPct": 0.37,
     "openPct": -1.63,
     "source": "naver_index_price"
    },
@@ -1870,7 +1933,7 @@
     "openHit": null,
     "openInBand": null
    },
-   "state": "open_scored",
+   "state": "closed_scored",
    "targetSession": "2026-12-09",
    "usSessions": [
     "2026-12-08"
@@ -1879,7 +1942,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-09T21:45:00Z",
- "phase": "kr_open",
+ "phase": "kr_closed",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
