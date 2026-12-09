@@ -1,24 +1,24 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-09T12:17:03Z",
+ "generatedAt": "2026-12-09T15:17:07Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-09",
    "close": {
     "basis": "sp_futures_since_kr_close",
-    "call": "none",
-    "futuresPct": 0.0,
-    "hitPct": 59.3,
-    "lean": "down",
+    "call": "up",
+    "futuresPct": 0.93,
+    "hitPct": 75.3,
+    "lean": "up",
     "sampleDays": 443,
-    "tier": "none"
+    "tier": "clear"
    },
    "days": [
     {
      "closed": false,
-     "conePct": 10.02,
+     "conePct": 9.43,
      "date": "2026-12-10",
-     "rangePct": 5.85,
+     "rangePct": 5.5,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 1.77,
@@ -29,9 +29,9 @@
     },
     {
      "closed": false,
-     "conePct": 14.13,
+     "conePct": 13.33,
      "date": "2026-12-11",
-     "rangePct": 5.81,
+     "rangePct": 5.5,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.76,
@@ -54,9 +54,9 @@
     },
     {
      "closed": false,
-     "conePct": 16.83,
+     "conePct": 15.97,
      "date": "2026-12-14",
-     "rangePct": 5.34,
+     "rangePct": 5.13,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
@@ -67,9 +67,9 @@
     },
     {
      "closed": false,
-     "conePct": 19.17,
+     "conePct": 18.25,
      "date": "2026-12-15",
-     "rangePct": 5.35,
+     "rangePct": 5.15,
      "sessionsAhead": 3,
      "stageRecord": {
       "meanAbsPct": 1.72,
@@ -80,9 +80,9 @@
     },
     {
      "closed": false,
-     "conePct": 21.05,
+     "conePct": 20.11,
      "date": "2026-12-16",
-     "rangePct": 5.08,
+     "rangePct": 4.94,
      "sessionsAhead": 4,
      "stageRecord": {
       "meanAbsPct": 1.7,
@@ -92,9 +92,9 @@
      "weekday": 2
     }
    ],
-   "issuedAt": "2026-12-09T12:17:03Z",
+   "issuedAt": "2026-12-09T15:17:07Z",
    "open": null,
-   "slot": "2110",
+   "slot": "0010",
    "target": "2026-12-10"
   },
   "us": {
@@ -555,6 +555,15 @@
     "market": "kr",
     "slot": "0905",
     "to": "down:clear"
+   },
+   {
+    "at": "2026-12-09T15:17:07Z",
+    "date": "2026-12-10",
+    "from": "none",
+    "kind": "close",
+    "market": "kr",
+    "slot": "0010",
+    "to": "up:clear"
    }
   ],
   "rows": [
@@ -1305,6 +1314,14 @@
       "open": null,
       "rangePct": 5.85,
       "slot": "2110",
+      "stage": 4
+     },
+     {
+      "at": "2026-12-09T15:17:07Z",
+      "close": "up:clear",
+      "open": null,
+      "rangePct": 5.5,
+      "slot": "0010",
       "stage": 4
      }
     ],
