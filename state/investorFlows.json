@@ -1188,16 +1188,16 @@
   },
   {
    "date": "2026-12-09",
-   "fetchedAt": "2026-12-09T03:16:07.148993Z",
+   "fetchedAt": "2026-12-09T04:16:06.586761Z",
    "kosdaq": {
-    "foreign": -1486.0,
-    "institution": 367.0,
-    "personal": 1194.0
+    "foreign": -1561.0,
+    "institution": 516.0,
+    "personal": 1213.0
    },
    "kospi": {
-    "foreign": -5031.0,
-    "institution": -3131.0,
-    "personal": 3454.0
+    "foreign": -6151.0,
+    "institution": -3256.0,
+    "personal": 2941.0
    },
    "settled": false
   }
@@ -1206,6 +1206,6 @@
  "sourceLabel": "네이버 증권 (지연)",
  "status": "ok",
  "unit": "KRW_100M",
- "updatedAt": "2026-12-09T03:16:07.148993Z",
+ "updatedAt": "2026-12-09T04:16:06.586761Z",
  "version": "investor-flows-v1"
 }
