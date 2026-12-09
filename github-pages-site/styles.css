@@ -19,3 +19,8 @@ p, li { font-size:16px; line-height:1.7; }
 .button-secondary { background:var(--ink); }
 @media (max-width:480px) { .download-actions .button { width:100%; text-align:center; } }
 footer { margin-top:20px; color:var(--muted); font-size:13px; }
+
+.shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+.shots figure { margin:0; }
+.shots img { width:100%; height:auto; border-radius:16px; border:1px solid var(--line); }
+.shots figcaption { color:var(--muted); font-size:14px; margin-top:6px; }

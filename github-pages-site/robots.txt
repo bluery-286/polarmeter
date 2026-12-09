@@ -1,0 +1,20 @@
+# PolarMeter — 검색·AI 검색 크롤러 모두 허용
+User-agent: Googlebot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: https://polarmeter.polarbearworks.com/sitemap.xml
