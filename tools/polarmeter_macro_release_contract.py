@@ -296,6 +296,24 @@ def main() -> None:
         else:
             raise AssertionError('HTTP 404 remained silently successful after two hours')
 
+    # 12-10: 15 minutes before the CPI release the jobs series also lost its month. Any BLS release window
+    # (not only the series' own) keeps the jobs event waiting instead of stopping the publish.
+    with patch.dict(
+        snapshot.SCHEDULED_MACRO_EVENTS,
+        {key: snapshot.SCHEDULED_MACRO_EVENTS[key] for key in ('us_cpi', 'us_nonfarm_payrolls')},
+        clear=True,
+    ):
+        empty = lambda _series, _start, _end: {'status': 'REQUEST_SUCCEEDED', 'message': [], 'Results': {'series': []}}
+        cpi_window = snapshot.build_macro_events(now=datetime(2026, 12, 10, 13, 15, tzinfo=timezone.utc), bls_fetcher=empty)
+        assert cpi_window['us_nonfarm_payrolls']['status'] == 'awaiting_official', cpi_window['us_nonfarm_payrolls']
+        assert cpi_window['us_cpi']['status'] == 'awaiting_official', cpi_window['us_cpi']
+        try:
+            snapshot.build_macro_events(now=datetime(2026, 12, 10, 12, 30, tzinfo=timezone.utc), bls_fetcher=empty)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('an empty jobs series an hour before the CPI release remained silently successful')
+
     assert snapshot.SCHEDULED_MACRO_EVENTS['fomc_rate'][-1] == (
         '2027-12-08T19:00:00Z',
         '12월 FOMC',

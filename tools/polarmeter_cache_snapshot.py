@@ -549,6 +549,8 @@ def _is_transient_bls_fetch_error(error: BaseException) -> bool:
 # 2026-12-04 13:15Z: minutes before the 08:30 ET jobs release BLS served the payroll and unemployment series empty, then
 # 503, then the new month at 13:31Z. That blank is BLS's release window, not a broken release: inside it a failed fetch
 # keeps the event awaiting_official instead of stopping the whole publish.
+# 2026-12-10 13:15Z: 15 minutes before the 08:30 ET CPI release the jobs series came back without its month as well,
+# so the window is any BLS release (CPI or jobs), not only the series' own schedule.
 BLS_RELEASE_WINDOW_BEFORE = timedelta(minutes=30)
 BLS_RELEASE_WINDOW_AFTER = timedelta(minutes=15)
 
@@ -568,6 +570,12 @@ def build_macro_events(
 ) -> dict[str, Any]:
     current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     events: dict[str, Any] = {}
+    bls_release_schedule = [
+        (parsed, label)
+        for key in BLS_RELEASE_URLS
+        for iso_value, label in SCHEDULED_MACRO_EVENTS.get(key, [])
+        if (parsed := parse_utc_datetime(iso_value)) is not None
+    ]
     for key, schedule in SCHEDULED_MACRO_EVENTS.items():
         parsed_schedule = [
             (parsed, label)
@@ -606,7 +614,7 @@ def build_macro_events(
                     if (
                         unresolved[0] <= current - MACRO_RELEASE_GRACE
                         and not _is_transient_bls_fetch_error(error)
-                        and not _in_bls_release_window(parsed_schedule, current)
+                        and not _in_bls_release_window(bls_release_schedule, current)
                     ):
                         raise
             elif unresolved[0] <= current - MACRO_RELEASE_GRACE:
