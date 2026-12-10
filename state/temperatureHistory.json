@@ -1,44 +1,29 @@
 {
  "anchorTimeKst": "00:00",
  "basis": "kst_calendar_day_latest_settled_market_session",
- "comparisonDateKst": "2026-12-09",
- "currentDateKst": "2026-12-10",
+ "comparisonDateKst": "2026-12-10",
+ "currentDateKst": "2026-12-11",
  "dailyDelta": {
   "kr": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-09T14:32:05.157959Z",
-   "comparisonDateKst": "2026-12-09",
-   "currentScore": 54,
-   "delta": 6,
-   "previousScore": 48
+   "comparisonAsOf": "2026-12-10T14:49:06.237771Z",
+   "comparisonDateKst": "2026-12-10",
+   "currentScore": 55,
+   "delta": 1,
+   "previousScore": 54
   },
   "reason": null,
   "status": "ready",
   "us": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-09T14:32:05.157959Z",
-   "comparisonDateKst": "2026-12-09",
-   "currentScore": 48,
-   "delta": -1,
-   "previousScore": 49
+   "comparisonAsOf": "2026-12-10T14:49:06.237771Z",
+   "comparisonDateKst": "2026-12-10",
+   "currentScore": 49,
+   "delta": -2,
+   "previousScore": 51
   }
  },
  "items": [
-  {
-   "asOf": "2026-12-04T14:46:58.965015Z",
-   "dateKst": "2026-12-04",
-   "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-04T14:46:58.965015Z",
-   "krLabel": "냉각 · 리스크 높음",
-   "krScore": 35,
-   "krSettled": true,
-   "sessionType": "after_market",
-   "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-04T14:17:06.690942Z",
-   "usLabel": "중립 · 관망",
-   "usScore": 53,
-   "usSettled": true
-  },
   {
    "asOf": "2026-12-05T14:26:52.611676Z",
    "dateKst": "2026-12-05",
@@ -128,9 +113,24 @@
    "usLabel": "중립 · 관망",
    "usScore": 51,
    "usSettled": true
+  },
+  {
+   "asOf": "2026-12-10T15:02:09.373899Z",
+   "dateKst": "2026-12-11",
+   "inputPolicyVersion": "last-close-session-v1",
+   "krAsOf": "2026-12-10T15:02:09.373899Z",
+   "krLabel": "중립 · 관망",
+   "krScore": 55,
+   "krSettled": true,
+   "sessionType": "pre_market",
+   "source": "score_core_v2_normal_freshness",
+   "usAsOf": "2026-12-10T14:16:51.071024Z",
+   "usLabel": "중립 · 관망",
+   "usScore": 51,
+   "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-10T14:49:06.237771Z",
+ "updatedAt": "2026-12-10T15:02:09.373899Z",
  "version": "temperature-history-v1"
 }
