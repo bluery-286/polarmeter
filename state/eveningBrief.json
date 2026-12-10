@@ -1,47 +1,43 @@
 {
  "current": {
-  "actual": {
-   "afterOpenPct": 0.26,
-   "closePct": 0.01,
-   "source": "yahoo_gspc"
-  },
+  "actual": null,
   "call": null,
   "copy": {
    "events": [
     {
-     "at": "2026-12-09T19:00:00Z",
-     "id": "fomc_rate",
-     "kst": "04:00",
+     "at": "2026-12-10T13:30:00Z",
+     "id": "us_cpi",
+     "kst": "22:30",
      "label": {
-      "en": "FOMC decision",
-      "ko": "12월 FOMC 발표"
+      "en": "US CPI",
+      "ko": "11월 CPI 발표"
      }
     }
    ],
    "note": {
-    "en": "The rate decision often overturns the start, so we skip these nights.",
-    "ko": "새벽 금리 발표가 출발 흐름을 자주 뒤집어서, 이런 날은 방향을 말하지 않아요."
+    "en": "Contract roll distorts the futures price this week.",
+    "ko": "이 주간엔 선물 가격이 바뀌는 월물 때문에 튀어서 출발 신호가 정확하지 않아요."
    },
    "title": {
-    "en": "FOMC decision night: no read tonight",
-    "ko": "오늘 밤은 FOMC 금리 결정 날이라 쉬어요"
+    "en": "Futures roll week: no read tonight",
+    "ko": "선물 만기 교체 주간이라 쉬어요"
    }
   },
   "inputs": null,
   "issuedAt": null,
   "origin": "live",
   "outcome": null,
-  "prevSession": "2026-12-08",
-  "restReason": "fomc",
+  "prevSession": "2026-12-09",
+  "restReason": "futures_roll",
   "state": "rest",
   "stats": null,
-  "targetSession": "2026-12-09"
+  "targetSession": "2026-12-10"
  },
  "disclaimer": {
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-09T21:16:44Z",
+ "generatedAt": "2026-12-10T12:17:05Z",
  "ledger": [
   {
    "actual": {
@@ -1051,11 +1047,24 @@
    "state": "rest",
    "stats": null,
    "targetSession": "2026-12-09"
+  },
+  {
+   "actual": null,
+   "call": null,
+   "inputs": null,
+   "issuedAt": null,
+   "origin": "live",
+   "outcome": null,
+   "prevSession": "2026-12-09",
+   "restReason": "futures_roll",
+   "state": "rest",
+   "stats": null,
+   "targetSession": "2026-12-10"
   }
  ],
  "modelVersion": "us-start-hold-v1",
- "nextIssueAt": "2026-12-10T12:00:00Z",
- "phase": "scored",
+ "nextIssueAt": "2026-12-11T12:00:00Z",
+ "phase": "evening",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
