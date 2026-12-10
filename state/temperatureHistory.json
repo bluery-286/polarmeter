@@ -115,22 +115,22 @@
    "usSettled": true
   },
   {
-   "asOf": "2026-12-10T21:16:08.681152Z",
+   "asOf": "2026-12-10T21:31:09.045439Z",
    "dateKst": "2026-12-11",
    "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-10T21:16:08.681152Z",
+   "krAsOf": "2026-12-10T21:31:09.045439Z",
    "krLabel": "중립 · 관망",
    "krScore": 49,
    "krSettled": true,
    "sessionType": "pre_market",
    "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-10T21:16:08.681152Z",
+   "usAsOf": "2026-12-10T21:31:09.045439Z",
    "usLabel": "냉각 · 리스크 높음",
    "usScore": 26,
    "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-10T21:16:08.681152Z",
+ "updatedAt": "2026-12-10T21:31:09.045439Z",
  "version": "temperature-history-v1"
 }
