@@ -94,6 +94,18 @@ def main() -> int:
     count, items = run(signals(2.2), fading)
     if count != 1 or '사자' not in items[0]['headline']:
         failures.append(f'the fresh 2% rise report leads, not a fading one: {items[0]["headline"]}')
+    # 2026-12-11 12:09 KST: KOSPI -4.6%, the 4.41% crash report sat 6th under three oil cards.
+    reason = [card('미국 해군의 봉쇄는 이란의 석유 수입을 350억 달러 이상 삭감했습니다.', '2026-12-01T00:13:00Z', None, True),
+              card('호르무즈 해협 유조선 공격에 원유 수송망 흔들…국제유가 공급 불안 재점화', '2026-12-01T01:40:00Z', None, True),
+              card('"변화하는 공급망 질서, 해운 빅사이클"...공급망 쇼티지는 계속된다', '2026-12-01T02:12:00Z', None, True),
+              card('국제유가, 혼조 마감.. 중동 유조선 피격 우려 속 공급과잉 부담', '2026-11-30T23:25:00Z'),
+              card('코스피, 美 AI 자금난·추가 긴축 우려에 4.41% 급락...5100선 위협', '2026-12-01T02:42:00Z')]
+    count, items = run(signals(-4.3, kosdaq=-2.6), reason)
+    if count != 1 or '4.41% 급락' not in items[0]['headline']:
+        failures.append(f'a long-reason "4.41% 급락" KOSPI report leads on a -4.3% day: {items[0]["headline"]}')
+    count, _ = run(signals(4.3, kosdaq=2.6), reason)
+    if count:
+        failures.append('a crash report must not be lifted on a rally day')
     if failures:
         print('FAIL', *failures, sep='\n- ')
         return 1

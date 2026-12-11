@@ -1647,8 +1647,12 @@ def news_index_direction(noun: str, text: str) -> str | None:
     # Codex #88: "코스피는 보합, 코스닥 3% 하락" - only the flat index's clause is dropped; the other index still counts.
     text = re.sub(noun + r'\s*(?:지수\s*)?(?:는|은|이|가)?\s*보합', ' ', text, flags=re.I)
     span = r'(?:(?!보합|속\s|가운데|반면|와\s*달리|과\s*달리|에도\s)[^\n…]){0,24}?'
-    down = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_DOWN, text, re.I)
-    up = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + LIFT_INDEX_UP, text, re.I)
+    # 2026-12-11 12:09 KST: "코스피, 美 AI 자금난·추가 긴축 우려에 4.41% 급락" sat 6th on a -4.6% day. The reason
+    # clause filled the 24 characters, so the size ("4.41% ") pushed 급락 out of reach. The size is read on top
+    # of the span, the same way the RSS large-move pattern reads it.
+    size = r'(?:(?<![\d.])\d+(?:\.\d+)?\s*%\s*(?:대\s*)?)?'
+    down = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + size + LIFT_INDEX_DOWN, text, re.I)
+    up = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + size + LIFT_INDEX_UP, text, re.I)
     if down and not up:
         return 'down'
     if up and not down:
