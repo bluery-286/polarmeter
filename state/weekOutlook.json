@@ -1,16 +1,24 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-11T06:45:33Z",
+ "generatedAt": "2026-12-11T12:16:55Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-11",
-   "close": null,
+   "close": {
+    "basis": "sp_futures_since_kr_close",
+    "call": "up",
+    "futuresPct": 0.77,
+    "hitPct": 60.7,
+    "lean": "up",
+    "sampleDays": 443,
+    "tier": "clear"
+   },
    "days": [
     {
      "closed": false,
-     "conePct": 7.56,
+     "conePct": 7.54,
      "date": "2026-12-14",
-     "rangePct": 4.41,
+     "rangePct": 4.4,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 1.77,
@@ -21,9 +29,9 @@
     },
     {
      "closed": false,
-     "conePct": 10.91,
+     "conePct": 10.88,
      "date": "2026-12-15",
-     "rangePct": 4.59,
+     "rangePct": 4.58,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.76,
@@ -34,9 +42,9 @@
     },
     {
      "closed": false,
-     "conePct": 13.5,
+     "conePct": 13.47,
      "date": "2026-12-16",
-     "rangePct": 4.64,
+     "rangePct": 4.63,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
@@ -47,9 +55,9 @@
     },
     {
      "closed": false,
-     "conePct": 15.69,
+     "conePct": 15.66,
      "date": "2026-12-17",
-     "rangePct": 4.67,
+     "rangePct": 4.66,
      "sessionsAhead": 3,
      "stageRecord": {
       "meanAbsPct": 1.72,
@@ -60,9 +68,9 @@
     },
     {
      "closed": false,
-     "conePct": 17.55,
+     "conePct": 17.52,
      "date": "2026-12-18",
-     "rangePct": 4.59,
+     "rangePct": 4.58,
      "sessionsAhead": 4,
      "stageRecord": {
       "meanAbsPct": 1.7,
@@ -84,20 +92,28 @@
      "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-11T06:45:33Z",
+   "issuedAt": "2026-12-11T12:16:55Z",
    "open": null,
-   "slot": "close",
+   "slot": "2110",
    "target": "2026-12-14"
   },
   "us": {
    "basisSession": "2026-12-10",
-   "close": null,
+   "close": {
+    "basis": "sp_futures_since_us_close",
+    "call": "up",
+    "futuresPct": 0.41,
+    "hitPct": 70.3,
+    "lean": "up",
+    "sampleDays": 598,
+    "tier": "lean"
+   },
    "days": [
     {
      "closed": false,
-     "conePct": 2.37,
+     "conePct": 2.36,
      "date": "2026-12-11",
-     "rangePct": 1.89,
+     "rangePct": 1.88,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 1.27,
@@ -120,9 +136,9 @@
     },
     {
      "closed": false,
-     "conePct": 3.37,
+     "conePct": 3.35,
      "date": "2026-12-14",
-     "rangePct": 1.9,
+     "rangePct": 1.89,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.25,
@@ -133,9 +149,9 @@
     },
     {
      "closed": false,
-     "conePct": 4.1,
+     "conePct": 4.08,
      "date": "2026-12-15",
-     "rangePct": 1.86,
+     "rangePct": 1.85,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.25,
@@ -146,9 +162,9 @@
     },
     {
      "closed": false,
-     "conePct": 4.69,
+     "conePct": 4.66,
      "date": "2026-12-16",
-     "rangePct": 1.81,
+     "rangePct": 1.8,
      "sessionsAhead": 3,
      "stageRecord": {
       "meanAbsPct": 1.21,
@@ -159,7 +175,7 @@
     },
     {
      "closed": false,
-     "conePct": 5.16,
+     "conePct": 5.13,
      "date": "2026-12-17",
      "rangePct": 1.71,
      "sessionsAhead": 4,
@@ -171,9 +187,9 @@
      "weekday": 3
     }
    ],
-   "issuedAt": "2026-12-10T21:16:10Z",
+   "issuedAt": "2026-12-11T12:16:55Z",
    "open": null,
-   "slot": "close",
+   "slot": "2110",
    "target": "2026-12-11"
   }
  },
@@ -283,7 +299,7 @@
  },
  "regime": {
   "kr": {
-   "recentPct": 2.12,
+   "recentPct": 2.14,
    "state": "calmer",
    "through": "2026-12-11",
    "usualPct": 3.07
@@ -1436,12 +1452,17 @@
     "target": "2026-12-10"
    },
    {
-    "actual": null,
+    "actual": {
+     "closePct": -5.36,
+     "openPct": -3.95
+    },
     "issues": [
      {
       "at": "2026-12-10T06:52:01Z",
       "close": null,
+      "closeHit": null,
       "open": null,
+      "openHit": null,
       "rangePct": 5.75,
       "slot": "close",
       "stage": 4
@@ -1449,7 +1470,9 @@
      {
       "at": "2026-12-10T12:17:05Z",
       "close": "none",
+      "closeHit": null,
       "open": null,
+      "openHit": null,
       "rangePct": 5.77,
       "slot": "2110",
       "stage": 4
@@ -1457,7 +1480,9 @@
      {
       "at": "2026-12-10T15:16:59Z",
       "close": "up:lean",
+      "closeHit": false,
       "open": null,
+      "openHit": null,
       "rangePct": 5.38,
       "slot": "0010",
       "stage": 4
@@ -1465,7 +1490,9 @@
      {
       "at": "2026-12-10T22:16:10Z",
       "close": "down:clear",
+      "closeHit": true,
       "open": "down:clear",
+      "openHit": true,
       "rangePct": 6.43,
       "slot": "0650",
       "stage": 4
@@ -1473,13 +1500,16 @@
      {
       "at": "2026-12-11T00:31:13Z",
       "close": "down:clear",
+      "closeHit": true,
       "open": "down:clear",
+      "openHit": null,
       "rangePct": 6.43,
       "slot": "0905",
       "stage": 4
      }
     ],
     "market": "kr",
+    "rangeInside": true,
     "target": "2026-12-11"
    },
    {
@@ -1491,6 +1521,14 @@
       "open": null,
       "rangePct": 1.89,
       "slot": "close",
+      "stage": 4
+     },
+     {
+      "at": "2026-12-11T12:16:55Z",
+      "close": "up:lean",
+      "open": null,
+      "rangePct": 1.88,
+      "slot": "2110",
       "stage": 4
      }
     ],
@@ -1507,6 +1545,14 @@
       "rangePct": 4.41,
       "slot": "close",
       "stage": 4
+     },
+     {
+      "at": "2026-12-11T12:16:55Z",
+      "close": "up:clear",
+      "open": null,
+      "rangePct": 4.4,
+      "slot": "2110",
+      "stage": 4
      }
     ],
     "market": "kr",
@@ -1516,25 +1562,25 @@
   "since": "2026-11-27",
   "totals": {
    "kr": {
-    "rangeDays": 10,
-    "rangeInside": 7,
-    "sessions": 10,
+    "rangeDays": 11,
+    "rangeInside": 8,
+    "sessions": 11,
     "slots": {
      "0010": {
-      "closeCalls": 3,
+      "closeCalls": 4,
       "closeHits": 2,
       "openCalls": 0,
       "openHits": 0
      },
      "0650": {
-      "closeCalls": 3,
-      "closeHits": 2,
-      "openCalls": 4,
-      "openHits": 3
+      "closeCalls": 4,
+      "closeHits": 3,
+      "openCalls": 5,
+      "openHits": 4
      },
      "0905": {
-      "closeCalls": 9,
-      "closeHits": 6,
+      "closeCalls": 10,
+      "closeHits": 7,
       "openCalls": 0,
       "openHits": 0
      },
