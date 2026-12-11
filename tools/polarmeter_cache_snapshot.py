@@ -1723,7 +1723,32 @@ def lift_news_for_live_big_move(news: dict[str, Any], signals: dict[str, dict[st
     return len(lifted)
 
 
+def drop_expired_cpi_previews(news: dict[str, Any], generated_at: str) -> int:
+    """Apply the Pages CPI-preview rule to the whole headline bundle at snapshot time.
+
+    RSS selection checks one headline when it is fetched; a cached item can
+    outlive the release, and its translated displayHeadline can read as a
+    preview when the English title does not (12-11 'US CPI 10 December 2026:
+    November Inflation Data Preview'). The Pages smoke test rejects such a
+    snapshot, so drop the item here with the same rule and the same clock.
+    """
+    from polarmeter_macro_preview_policy import expired_us_cpi_preview
+
+    now = datetime.fromisoformat(generated_at.replace('Z', '+00:00'))
+    items = news.get('items') or []
+    kept = [
+        item for item in items
+        if not expired_us_cpi_preview(
+            ' '.join(str(item.get(key) or '') for key in ('headline', 'displayHeadline', 'originalHeadline')),
+            item.get('publishedAt'), now,
+        )
+    ]
+    news['items'] = kept
+    return len(items) - len(kept)
+
+
 def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = None, last_good: dict[str, Any] | None = None) -> dict[str, Any]:
+    generated_at = utc_now()
     providers = provider_items(probe)
     signals = {
         signal['key']: choose_signal(signal, providers, last_good or {})
@@ -1731,6 +1756,7 @@ def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = No
     }
     corroborate_large_moves(signals)
     news = cached_news(news_probe)
+    drop_expired_cpi_previews(news, generated_at)
     drop_news_contradicted_by_live(news, signals)
     lift_news_for_live_big_move(news, signals)
     ok_count = sum(1 for item in signals.values() if item['status'] in {'ok', 'stale'})
@@ -1738,7 +1764,7 @@ def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = No
     status = 'ok' if quality['normalTemperatureAllowed'] else ('partial' if ok_count else 'needs_keys')
     return {
         'mode': 'free_cache_experiment',
-        'generatedAt': utc_now(),
+        'generatedAt': generated_at,
         'status': status,
         'paidProviderEnabled': False,
         'clientDirectProviderCalls': False,

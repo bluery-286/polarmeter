@@ -203,6 +203,25 @@ def main() -> None:
         assert items == [], items
         assert 'EXPIRED_MACRO_EVENT_PREVIEW' in str(summary), summary
         checks += 3
+
+    # 12-11 04:00 KST Pages failure: an English title the RSS gate let through
+    # ('...: November Inflation Data Preview') carried a translated display
+    # headline that reads as a CPI preview after the 12-10 release. The snapshot
+    # must drop it with the Pages rule and the snapshot's own clock.
+    expired_display = {
+        'headline': 'US CPI 10 December 2026: November Inflation Data Preview',
+        'displayHeadline': '미국 11월 소비자물가 발표 앞두고 물가 미리보기',
+        'publishedAt': '2026-12-10T08:00:00Z',
+    }
+    kept_item = {'headline': 'Stocks rise after CPI', 'displayHeadline': '미국 증시 상승', 'publishedAt': '2026-12-10T15:00:00Z'}
+    generated = '2026-12-10T19:00:13Z'
+    assert pages.is_expired_cpi_preview(
+        ' '.join(expired_display[k] for k in ('headline', 'displayHeadline')), generated, expired_display['publishedAt'],
+    ) is True
+    news = {'items': [expired_display, kept_item]}
+    assert cache.drop_expired_cpi_previews(news, generated) == 1, news
+    assert news['items'] == [kept_item], news
+    checks += 3
     print(f'PASS — shared rolling CPI-preview policy: {checks} checks; RSS ingress and Pages ok/awaiting states')
 
 
