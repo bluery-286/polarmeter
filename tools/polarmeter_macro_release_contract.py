@@ -75,7 +75,36 @@ def assert_raises_value_error(fetcher, message: str) -> None:
     raise AssertionError(message)
 
 
-def main() -> None:
+JULY_2026_BUNDLE = {
+    'us_nonfarm_payrolls': {
+        'label': '6월 고용',
+        'releasedAt': '2026-07-02T12:30:00Z',
+        'resultLabel': '일자리 +5.7만명 · 실업률 4.2%',
+        'detail': '지난 발표에서는 일자리 증가가 둔화됐고 실업률은 4.2%였습니다. 고용 둔화가 금리 기대를 낮추는지, 경기 걱정을 키우는지 함께 봅니다.',
+        'sourceLabel': 'BLS Employment Situation · 2026-07-02',
+        'sourceUrl': 'https://www.bls.gov/news.release/empsit.nr0.htm',
+    },
+    'us_cpi': {
+        'label': '6월 CPI',
+        'releasedAt': '2026-07-14T12:30:00Z',
+        'resultLabel': '물가 전월 대비 -0.4% · 전년 대비 +3.5%',
+        'detail': '6월 물가는 에너지 가격 하락 영향으로 전월 대비 0.4% 내렸습니다. 물가 부담은 완화됐지만 전년 대비 3.5%라 금리 부담이 더 낮아지는지 이어서 봅니다.',
+        'sourceLabel': 'BLS CPI · 2026-07-14',
+        'sourceUrl': 'https://www.bls.gov/news.release/cpi.nr0.htm',
+        'burdenScore': 46,
+    },
+    'fomc_rate': {
+        'label': '7월 FOMC',
+        'releasedAt': '2026-07-29T18:00:00Z',
+        'resultLabel': '기준금리 3.50~3.75% 동결',
+        'detail': '미국 중앙은행은 금리를 유지했습니다. 표결은 9대3이었고, 반대 3명은 0.25%포인트 인상을 원해 긴축 압력이 남았습니다.',
+        'sourceLabel': 'Federal Reserve FOMC · 2026-07-29',
+        'sourceUrl': 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm',
+    },
+}
+
+
+def _contract_on_july_bundle() -> None:
     cleaned = snapshot._clean_official_html(
         '<p>Keep this</p><script >discard()</script ><style >.hide{}</style ><p>and that &amp; this</p>'
     )
@@ -319,6 +348,25 @@ def main() -> None:
         '12월 FOMC',
     )
     print('PASS — official FOMC, CPI, and employment release rollover')
+
+
+
+def main() -> None:
+    # 아래 시나리오들은 7~9월 시점으로 짜여 있어, 번들을 7월 값으로 고정해 돌린다(2026-12-12 번들 갱신 뒤에도 같은 뜻).
+    with patch.dict(snapshot.LAST_MACRO_RELEASES, JULY_2026_BUNDLE, clear=True):
+        _contract_on_july_bundle()
+
+    # 2026-12-12: 번들이 최신 발표까지 올라가 있으면 다음 발표 전에는 공식 조회를 하지 않아야 한다(BLS 공용 한도 사고).
+    def no_fetch(*_args, **_kwargs):
+        raise AssertionError('official fetch must not run while the bundle covers the latest release')
+
+    settled = snapshot.build_macro_events(
+        now=datetime(2026, 12, 12, 1, 25, tzinfo=timezone.utc), fomc_fetcher=no_fetch, bls_fetcher=no_fetch,
+    )
+    assert settled['us_cpi']['lastRelease']['label'] == '11월 CPI', settled['us_cpi']
+    assert settled['us_nonfarm_payrolls']['lastRelease']['label'] == '11월 고용', settled['us_nonfarm_payrolls']
+    assert settled['fomc_rate']['lastRelease']['label'] == '12월 FOMC', settled['fomc_rate']
+    assert all(item['status'] == 'ok' for item in settled.values()), settled
 
 
 if __name__ == '__main__':

@@ -116,31 +116,33 @@ SCHEDULED_MACRO_EVENTS = {
         ('2027-12-08T19:00:00Z', '12월 FOMC'),
     ],
 }
+# 2026-12-12: 이 묶음이 7월 값에 멈춰 있어 갱신마다 BLS 공식 API를 불렀고, 키 없는 공용 한도에 걸린 01:25Z 실행이
+# 'BLS API request failed'로 발행 전체를 멈췄다. 공식 발표를 확인한 뒤에는 여기 값을 올려 두어 다음 발표 전까지 조회하지 않게 한다.
 LAST_MACRO_RELEASES = {
     'us_nonfarm_payrolls': {
-        'label': '6월 고용',
-        'releasedAt': '2026-07-02T12:30:00Z',
-        'resultLabel': '일자리 +5.7만명 · 실업률 4.2%',
-        'detail': '지난 발표에서는 일자리 증가가 둔화됐고 실업률은 4.2%였습니다. 고용 둔화가 금리 기대를 낮추는지, 경기 걱정을 키우는지 함께 봅니다.',
-        'sourceLabel': 'BLS Employment Situation · 2026-07-02',
+        'label': '11월 고용',
+        'releasedAt': '2026-12-04T13:30:00Z',
+        'resultLabel': '일자리 -0.6만명 · 실업률 4.0%',
+        'detail': '11월 고용 비농업 일자리는 전월보다 -0.6만명 변했고, 실업률은 4.0%였습니다. 고용 방향이 금리 기대와 경기 부담 중 어느 쪽을 키우는지 함께 봅니다.',
+        'sourceLabel': 'BLS Employment Situation · 2026-12-04',
         'sourceUrl': 'https://www.bls.gov/news.release/empsit.nr0.htm',
     },
     'us_cpi': {
-        'label': '6월 CPI',
-        'releasedAt': '2026-07-14T12:30:00Z',
-        'resultLabel': '물가 전월 대비 -0.4% · 전년 대비 +3.5%',
-        'detail': '6월 물가는 에너지 가격 하락 영향으로 전월 대비 0.4% 내렸습니다. 물가 부담은 완화됐지만 전년 대비 3.5%라 금리 부담이 더 낮아지는지 이어서 봅니다.',
-        'sourceLabel': 'BLS CPI · 2026-07-14',
+        'label': '11월 CPI',
+        'releasedAt': '2026-12-10T13:30:00Z',
+        'resultLabel': '물가 전월 대비 -0.1% · 전년 대비 +3.7%',
+        'detail': '11월 CPI 공식 지수는 전월 대비 -0.1%, 전년 대비 +3.7%였습니다. 금리 부담이 낮아지는지와 달러·환율 반응을 함께 봅니다.',
+        'sourceLabel': 'BLS CPI · 2026-12-10',
         'sourceUrl': 'https://www.bls.gov/news.release/cpi.nr0.htm',
-        'burdenScore': 46,
+        'burdenScore': 53,
     },
     'fomc_rate': {
-        'label': '7월 FOMC',
-        'releasedAt': '2026-07-29T18:00:00Z',
-        'resultLabel': '기준금리 3.50~3.75% 동결',
-        'detail': '미국 중앙은행은 금리를 유지했습니다. 표결은 9대3이었고, 반대 3명은 0.25%포인트 인상을 원해 긴축 압력이 남았습니다.',
-        'sourceLabel': 'Federal Reserve FOMC · 2026-07-29',
-        'sourceUrl': 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm',
+        'label': '12월 FOMC',
+        'releasedAt': '2026-12-09T19:00:00Z',
+        'resultLabel': '기준금리 4.00~4.25% 인상',
+        'detail': '미국 중앙은행은 기준금리를 4.00~4.25%로 인상했습니다. 표결은 12대0였습니다.',
+        'sourceLabel': 'Federal Reserve FOMC · 2026-12-09',
+        'sourceUrl': 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm',
     },
 }
 
