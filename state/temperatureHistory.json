@@ -1,13 +1,13 @@
 {
  "anchorTimeKst": "00:00",
  "basis": "kst_calendar_day_latest_settled_market_session",
- "comparisonDateKst": "2026-12-11",
- "currentDateKst": "2026-12-12",
+ "comparisonDateKst": "2026-12-12",
+ "currentDateKst": "2026-12-13",
  "dailyDelta": {
   "kr": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-11T14:46:46.443119Z",
-   "comparisonDateKst": "2026-12-11",
+   "comparisonAsOf": "2026-12-12T14:26:55.649716Z",
+   "comparisonDateKst": "2026-12-12",
    "currentScore": 35,
    "delta": 0,
    "previousScore": 35
@@ -16,29 +16,14 @@
   "status": "ready",
   "us": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-11T14:46:46.443119Z",
-   "comparisonDateKst": "2026-12-11",
+   "comparisonAsOf": "2026-12-12T14:26:55.649716Z",
+   "comparisonDateKst": "2026-12-12",
    "currentScore": 60,
-   "delta": 25,
-   "previousScore": 35
+   "delta": 0,
+   "previousScore": 60
   }
  },
  "items": [
-  {
-   "asOf": "2026-12-06T14:26:04.981743Z",
-   "dateKst": "2026-12-06",
-   "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-06T14:26:04.981743Z",
-   "krLabel": "냉각 · 리스크 높음",
-   "krScore": 35,
-   "krSettled": true,
-   "sessionType": "weekend",
-   "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-06T14:26:04.981743Z",
-   "usLabel": "냉각 · 리스크 높음",
-   "usScore": 30,
-   "usSettled": true
-  },
   {
    "asOf": "2026-12-07T14:47:09.086537Z",
    "dateKst": "2026-12-07",
@@ -128,9 +113,24 @@
    "usLabel": "온기 · 긍정 우위",
    "usScore": 60,
    "usSettled": true
+  },
+  {
+   "asOf": "2026-12-12T15:26:54.200673Z",
+   "dateKst": "2026-12-13",
+   "inputPolicyVersion": "last-close-session-v1",
+   "krAsOf": "2026-12-12T15:26:54.200673Z",
+   "krLabel": "냉각 · 리스크 높음",
+   "krScore": 35,
+   "krSettled": true,
+   "sessionType": "weekend",
+   "source": "score_core_v2_normal_freshness",
+   "usAsOf": "2026-12-12T15:26:54.200673Z",
+   "usLabel": "온기 · 긍정 우위",
+   "usScore": 60,
+   "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-12T14:26:55.649716Z",
+ "updatedAt": "2026-12-12T15:26:54.200673Z",
  "version": "temperature-history-v1"
 }
