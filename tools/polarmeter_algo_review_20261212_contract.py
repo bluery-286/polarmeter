@@ -49,6 +49,12 @@ def roll_window_futures() -> None:
     base = outbox.weekend_futures_base(date(2026, 12, 14), datetime(2026, 12, 13, 22, tzinfo=timezone.utc),
                                        lambda url: fetched.append(url) or {})
     assert base is None and not fetched, 'roll week Monday must not even fetch ES=F'
+    # 셋째 금요일(12-18) 뒤 월요일(12-21): 기준인 금요일 미국장이 롤 주간이라 역시 받지 않는다(12-12 애착이 검수).
+    base = outbox.weekend_futures_base(date(2026, 12, 21), datetime(2026, 12, 20, 22, tzinfo=timezone.utc),
+                                       lambda url: fetched.append(url) or {})
+    assert base is None and not fetched, 'Monday after the roll Friday must not fetch ES=F'
+    for fn in (wo.kr_entry, wo.us_entry):
+        assert 'in_roll_window(basis)' in inspect.getsource(fn), fn
 
 
 def kr_holiday_guard() -> None:
@@ -75,6 +81,11 @@ def dividend_adjusted_closes() -> None:
     raw = inputs.series_from_chart(no_adj)
     raw_values = raw.closes
     assert raw_values[-1] == 99.6, raw_values
+    # 수정 종가가 일부 봉만 비면 섞지 않고 비수정 종가 전체를 쓴다(12-12 애착이 검수).
+    holey = {'chart': {'result': [{**payload['chart']['result'][0],
+                                   'indicators': {'quote': [{'close': [100.0, 101.0, 101.0]}],
+                                                  'adjclose': [{'adjclose': [90.0, None, 91.0]}]}}]}}
+    assert inputs.series_from_chart(holey).closes[:3] == [100.0, 101.0, 101.0], inputs.series_from_chart(holey).closes
 
 
 def main() -> None:

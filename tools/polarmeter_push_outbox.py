@@ -273,7 +273,8 @@ def bar_price_at(bars: list[tuple[int, float]], end_by: float, max_age: float) -
 def weekend_futures_base(day: date, now: datetime, fetch: Any) -> tuple[float, datetime] | None:
     """(ES=F price at the last US close before `day`, that close time), once that close has passed. Never raises."""
     try:
-        if fetch is None or eb.in_roll_window(day):   # 2026-12-12: 롤 주간엔 월물 교체 차이를 선물 움직임으로 말하지 않음
+        # 2026-12-12: 롤 주간엔 월물 교체 차이를 선물 움직임으로 말하지 않음. 기준(직전 미국장)도 함께 본다(애착이 검수).
+        if fetch is None or eb.in_roll_window(day) or eb.in_roll_window(eb.us_day_before(day)):
             return None
         base_at = eb.close_at(eb.us_day_before(day))
         if now < base_at + timedelta(minutes=30):

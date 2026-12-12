@@ -442,7 +442,9 @@ def kr_entry(target: date, slot: str, book: Book, futures: list[tuple[int, float
         since = datetime.combine(basis, time(15, 30), KST)
         # 2026-12-12: 저녁 브리핑처럼 선물 롤 주간(분기 만기 12일 전~셋째 금요일)에는 선물로 방향을 내지 않는다.
         # 연결선물(ES=F)의 월물 교체 차이(7% 미만)가 가짜 방향으로 읽힐 수 있다.
-        move = None if evening_brief.in_roll_window(target) else futures_move(futures, since, now)
+        # 12-12 애착이 검수: 기준일(basis, 셋째 금요일 등)이 롤 주간이면 그 뒤 주말에 월물이 바뀌므로 둘 다 본다.
+        rolling = evening_brief.in_roll_window(target) or evening_brief.in_roll_window(basis)
+        move = None if rolling else futures_move(futures, since, now)
         if move is not None:
             entry['close'] = {**call_from(move, abs(move), part['futures'][slot], 'sp_futures_since_kr_close'),
                               'futuresPct': round(move, 2)}
@@ -458,7 +460,8 @@ def us_entry(target: date, slot: str, book: Book, futures: list[tuple[int, float
     entry: dict[str, Any] = {'target': target.isoformat(), 'slot': slot, 'issuedAt': iso_utc(now), 'basisSession': basis.isoformat(),
                              'open': None, 'close': None}
     if slot == '2110':
-        move = None if evening_brief.in_roll_window(target) else futures_move(futures, us_close_at(basis), now)
+        rolling = evening_brief.in_roll_window(target) or evening_brief.in_roll_window(basis)
+        move = None if rolling else futures_move(futures, us_close_at(basis), now)
         if move is not None:
             entry['close'] = {**call_from(move, abs(move), model['us']['futures']['2110'], 'sp_futures_since_us_close'),
                               'futuresPct': round(move, 2)}

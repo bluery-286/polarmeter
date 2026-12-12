@@ -78,8 +78,12 @@ def series_from_chart(payload: dict[str, Any]) -> v3.Series | None:
     # 일봉에 배당 수정 종가(adjclose)가 같은 길이로 있으면 그것을 쓴다. 가장 최근 봉의 수정 종가는 실제 종가와 같아
     # 아래의 지연 시세(오늘 값)와 이어 붙여도 수익률이 맞다. 지수(^KS11 등)는 두 값이 같아 바뀌는 것이 없다.
     adjusted = ((result.get('indicators', {}).get('adjclose') or [{}])[0]).get('adjclose') or []
-    if len(adjusted) == len(closes) and any(number(value) is not None for value in adjusted):
-        closes = [value if number(value) is not None else raw for value, raw in zip(adjusted, closes)]
+    # 12-12 애착이 검수: 수정 종가가 일부 봉에서만 비면 비수정 값과 섞여 가짜 급등락이 생긴다. 종가가 있는 봉마다
+    # 수정 종가도 다 있을 때만 바꾸고, 하나라도 비면 전체를 비수정 종가로 둔다(섞지 않음).
+    if (len(adjusted) == len(closes)
+            and any(number(value) is not None for value in adjusted)
+            and all(number(adj) is not None for adj, raw in zip(adjusted, closes) if number(raw) is not None)):
+        closes = list(adjusted)
     points = {}
     for ts, close in zip(stamps, closes):
         points[datetime.fromtimestamp(float(ts), zone).date().isoformat()] = number(close)
