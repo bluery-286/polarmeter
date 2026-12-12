@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 import json
 
+import polarmeter_evening_brief as evening_brief
 import polarmeter_market_calendar as cal
 
 KST, NY = cal.KST_ZONE, cal.NY_ZONE
@@ -439,7 +440,9 @@ def kr_entry(target: date, slot: str, book: Book, futures: list[tuple[int, float
             entry['close'] = call_from(actual_gap, abs(actual_gap), part['closeAfterOpen'], 'actual_open')
     elif slot in ('2110', '0010', 'after_us'):
         since = datetime.combine(basis, time(15, 30), KST)
-        move = futures_move(futures, since, now)
+        # 2026-12-12: 저녁 브리핑처럼 선물 롤 주간(분기 만기 12일 전~셋째 금요일)에는 선물로 방향을 내지 않는다.
+        # 연결선물(ES=F)의 월물 교체 차이(7% 미만)가 가짜 방향으로 읽힐 수 있다.
+        move = None if evening_brief.in_roll_window(target) else futures_move(futures, since, now)
         if move is not None:
             entry['close'] = {**call_from(move, abs(move), part['futures'][slot], 'sp_futures_since_kr_close'),
                               'futuresPct': round(move, 2)}
@@ -455,7 +458,7 @@ def us_entry(target: date, slot: str, book: Book, futures: list[tuple[int, float
     entry: dict[str, Any] = {'target': target.isoformat(), 'slot': slot, 'issuedAt': iso_utc(now), 'basisSession': basis.isoformat(),
                              'open': None, 'close': None}
     if slot == '2110':
-        move = futures_move(futures, us_close_at(basis), now)
+        move = None if evening_brief.in_roll_window(target) else futures_move(futures, us_close_at(basis), now)
         if move is not None:
             entry['close'] = {**call_from(move, abs(move), model['us']['futures']['2110'], 'sp_futures_since_us_close'),
                               'futuresPct': round(move, 2)}

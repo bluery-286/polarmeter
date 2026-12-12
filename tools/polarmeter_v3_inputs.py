@@ -74,6 +74,12 @@ def series_from_chart(payload: dict[str, Any]) -> v3.Series | None:
     zone = ZoneInfo(str(meta.get('exchangeTimezoneName') or 'UTC'))
     stamps = result.get('timestamp') or []
     closes = ((result.get('indicators', {}).get('quote') or [{}])[0]).get('close') or []
+    # 2026-12-12: ETF(SPY·SOXX·EWY·HYG 등)는 배당락일에 비수정 종가가 분배금만큼 떨어져 하락처럼 읽혔다.
+    # 일봉에 배당 수정 종가(adjclose)가 같은 길이로 있으면 그것을 쓴다. 가장 최근 봉의 수정 종가는 실제 종가와 같아
+    # 아래의 지연 시세(오늘 값)와 이어 붙여도 수익률이 맞다. 지수(^KS11 등)는 두 값이 같아 바뀌는 것이 없다.
+    adjusted = ((result.get('indicators', {}).get('adjclose') or [{}])[0]).get('adjclose') or []
+    if len(adjusted) == len(closes) and any(number(value) is not None for value in adjusted):
+        closes = [value if number(value) is not None else raw for value, raw in zip(adjusted, closes)]
     points = {}
     for ts, close in zip(stamps, closes):
         points[datetime.fromtimestamp(float(ts), zone).date().isoformat()] = number(close)

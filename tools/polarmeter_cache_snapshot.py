@@ -569,7 +569,11 @@ def build_macro_events(
     *,
     fomc_fetcher: Callable[[str], str] | None = None,
     bls_fetcher: Callable[[list[str], int, int], dict[str, Any]] | None = None,
+    fail_soft: bool = False,
 ) -> dict[str, Any]:
+    # fail_soft: 2026-12-12 BLS 공용 한도 한 번에 발행 전체가 멈췄다(12-12 01:25Z). 매크로는 온도에 쓰이지 않으니
+    # 발행 경로(build_snapshot)에서는 유예가 지나도 그 지표만 '발표 대기'로 두고 시세·온도·뉴스는 계속 낸다.
+    # 직접 부르는 계약 시험·점검은 기본값(False)으로 예전처럼 예외를 받아 고장 난 파서를 바로 드러낸다.
     current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     events: dict[str, Any] = {}
     bls_release_schedule = [
@@ -588,6 +592,7 @@ def build_macro_events(
         released_at = parse_utc_datetime(last_release.get('releasedAt'))
         fetch_due = [item for item in parsed_schedule if item[0] <= current - MACRO_OFFICIAL_FETCH_DELAY]
         unresolved: tuple[datetime, str] | None = None
+        degraded = False
         if fetch_due and (released_at is None or released_at < fetch_due[-1][0]):
             unresolved = fetch_due[-1]
             if key == 'fomc_rate':
@@ -601,7 +606,9 @@ def build_macro_events(
                     unresolved = None
                 except Exception:
                     if unresolved[0] <= current - MACRO_RELEASE_GRACE:
-                        raise
+                        if not fail_soft:
+                            raise
+                        degraded = True
             elif key in BLS_RELEASE_URLS:
                 try:
                     last_release = fetch_official_bls_release(
@@ -618,7 +625,11 @@ def build_macro_events(
                         and not _is_transient_bls_fetch_error(error)
                         and not _in_bls_release_window(bls_release_schedule, current)
                     ):
-                        raise
+                        if not fail_soft:
+                            raise
+                        degraded = True
+            elif unresolved[0] <= current - MACRO_RELEASE_GRACE and fail_soft:
+                degraded = True
             elif unresolved[0] <= current - MACRO_RELEASE_GRACE:
                 raise AssertionError(
                     f'macro release stale after official event: '
@@ -636,6 +647,8 @@ def build_macro_events(
                 'label': upcoming[1],
             } if upcoming else None,
         }
+        if degraded:
+            events[key]['officialFetchDegraded'] = True
     return events
 
 
@@ -653,10 +666,9 @@ def candidate_data_date_kst(value: Any) -> Any:
 
 
 def is_kr_intraday_guard_active(now: datetime | None = None) -> bool:
-    current = (now or datetime.now(timezone.utc)).astimezone(KST)
-    if current.weekday() >= 5:
-        return False
-    return time(9, 30) <= current.time() <= time(16, 40)
+    # 2026-12-12: 요일만 보던 판정이 평일 휴장일(성탄절·연말 휴장 등) 낮에 전일 한국 지수를 '옛 자료'로 강등했다.
+    # 같은 09:30~16:40 창을 쓰되 휴장 달력까지 보는 달력 함수로 판정한다.
+    return is_kr_market_active(now or datetime.now(timezone.utc), time(9, 30), time(16, 40))
 
 
 def kr_intraday_stale_reason(key: str, provider: str, item: dict[str, Any]) -> str | None:
@@ -1786,7 +1798,7 @@ def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = No
             for provider in probe.get('providers', [])
         },
         'signals': signals,
-        'macroEvents': build_macro_events(),
+        'macroEvents': build_macro_events(fail_soft=True),
         'news': news,
     }
 
