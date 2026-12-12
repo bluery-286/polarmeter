@@ -28,7 +28,38 @@
       <div class="brand">PolarMeter</div>
       <nav><a href="./" class="active">홈</a> · <a href="privacy.html">개인정보처리방침</a> · <a href="terms.html">이용약관</a> · <a href="support.html">문의</a> · <a href="en/" hreflang="en">English</a></nav>
     </header>
-    <section class="card">
+        <section class="card today" id="today" hidden aria-live="polite">
+      <h2 id="today-kicker">오늘 아침 코스피 시가 예보</h2>
+      <p class="today-title" id="today-title"></p>
+      <p class="today-stat" id="today-stat"></p>
+      <ul class="today-chips" id="today-chips"></ul>
+      <p class="today-note" id="today-note"></p>
+      <p class="today-note">통계로 만든 참고 정보이며 매매를 권하지 않습니다. 예보는 틀릴 수 있어요.</p>
+    </section>
+    <script>
+    // 2026-12-12(형 승인 묶음): 공유 링크로 온 사람이 앱 없이도 오늘 예보를 먼저 보게 한다. 같은 사이트의 공개 캐시만 읽는다.
+    (function () {
+      var box = document.getElementById('today');
+      function put(id, text) { var el = document.getElementById(id); if (el) el.textContent = text || ''; }
+      fetch('market-snapshot-latest.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        var mf = d && d.morningForecast, cur = mf && mf.current, copy = cur && cur.copy;
+        if (!copy || !copy.title || !copy.title.ko) return;
+        put('today-title', copy.title.ko);
+        var stat = [copy.openStat && copy.openStat.ko, copy.openRange && copy.openRange.ko].filter(Boolean).join(' · ');
+        put('today-stat', stat ? '코스피 시가 ' + stat : '');
+        var ul = document.getElementById('today-chips');
+        (copy.chips || []).slice(0, 3).forEach(function (c) { if (c && c.ko) { var li = document.createElement('li'); li.textContent = c.ko; ul.appendChild(li); } });
+        var at = Date.parse(d.generatedAt || '');
+        if (isFinite(at)) {
+          var k = new Date(at + 9 * 3600000);
+          var two = function (n) { return (n < 10 ? '0' : '') + n; };
+          put('today-note', (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + two(k.getUTCHours()) + ':' + two(k.getUTCMinutes()) + ' 기준' + (copy.issuedNote && copy.issuedNote.ko ? ' · ' + copy.issuedNote.ko : ''));
+        }
+        box.hidden = false;
+      }).catch(function () {});
+    })();
+    </script>
+<section class="card">
       <h1>장 시작 전, 밤사이 시장을 한 화면에</h1>
       <p class="lead">폴라미터는 미국장 마감부터 한국장 시작 전까지 시장이 어떻게 움직였는지 짧게 정리해 드리는 무료 시장 환경 브리핑 앱입니다. 거래일 아침 8시쯤 코스피 시가 방향을 알려 드리며, 광고와 회원가입이 없습니다.</p>
       <div class="download-actions" aria-label="설치하기">

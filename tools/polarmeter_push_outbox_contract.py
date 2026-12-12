@@ -287,8 +287,8 @@ def check_copy_variants() -> None:
     assert big_up['body']['ko'].startswith('크게 올라서 시작할 것으로 보여요.') and big_up['body']['en'].startswith('Korea looks set to open sharply higher.')
     # no real forecast yet: the clause is left out, the rest stays
     quiet = only(build(snapshot(current_row('down'), card=scorecard(0, 0, live_sessions=0)), '2026-11-06T06:00:00', 'no record'))
-    assert quiet['body']['ko'] == '크게 밀려서 시작할 것으로 보여요. 코스피 시가 −3% 안팎', quiet['body']['ko']
-    assert quiet['body']['en'] == 'Korea looks set to open sharply lower. KOSPI open around −3%', quiet['body']['en']
+    assert quiet['body']['ko'] == '크게 밀려서 시작할 것으로 보여요. 코스피 시가 −3% 안팎 · 근거 3가지는 앱에서', quiet['body']['ko']
+    assert quiet['body']['en'] == 'Korea looks set to open sharply lower. KOSPI open around −3% · 3 reasons in the app', quiet['body']['en']
     broken = only(build(snapshot(current_row('down'), card={'recent': {'calls': 3, 'openHits': 5}}), '2026-11-06T06:00:00', 'bad record'))
     assert '최근' not in broken['body']['ko'], 'a record that does not add up is not printed'
     gone = only(build(snapshot(current_row('down'), card=None), '2026-11-06T06:00:00', 'default card'))
@@ -310,7 +310,8 @@ def check_record_piece() -> None:
     # 0 real forecasts (the recent window is all recomputed): no piece, no stray ' · ' or full stop
     zero = scorecard(14, 13, live_sessions=0, live_calls=0, live_hits=0)
     body = only(build(snapshot(down, card=zero), '2026-11-06T06:00:00', 'record: zero live'))['body']
-    assert body == {'ko': '크게 밀려서 시작할 것으로 보여요. 코스피 시가 −3% 안팎', 'en': 'Korea looks set to open sharply lower. KOSPI open around −3%'}, body
+    # 2026-12-12: 기록이 없으면 '앱을 열 이유'(근거 칩 수)가 붙는다.
+    assert body == {'ko': '크게 밀려서 시작할 것으로 보여요. 코스피 시가 −3% 안팎 · 근거 3가지는 앱에서', 'en': 'Korea looks set to open sharply lower. KOSPI open around −3% · 3 reasons in the app'}, body
     body = only(build(snapshot(done, card=zero), '2026-11-06T15:50:00', 'record: zero live, hit'))['body']
     assert body == {'ko': '시가 −2.2%(예보 −3% 안팎), 종가 −6.0%', 'en': 'Open −2.2% (forecast around −3%), close −6.0%'}, body
     body = only(build(snapshot(miss, card=zero), '2026-11-06T15:50:00', 'record: zero live, miss'))['body']
