@@ -193,6 +193,11 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
         if stat is None:
             return None
         bodies = {}
+        # 2026-12-12 (형 승인 묶음 '출근길 3초 브리핑', 애착이 제품 검토): 알림만 보고 끝나지 않게 '앱을 열 이유'를 한 토막
+        # 붙인다. 카드에 실제로 있는 근거 칩 수만 말하고, 글자 수가 넘치면 기록보다 먼저 뺀다.
+        chips = copy.get('chips') if isinstance(copy.get('chips'), list) else []
+        reasons = len([c for c in chips if text_pair(c)])
+        teaser = {'ko': f'근거 {reasons}가지는 앱에서', 'en': f'{reasons} reasons in the app'} if reasons >= 2 else None
         issued = mf.issued_note_copy(current)   # QA 2026-11-21 P1-1: a Saturday forecast says it is Saturday's
         extra = clause if issued else None
         for index, lang in enumerate(LANGS):
@@ -205,7 +210,11 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
                     # The futures line comes before everything else that may be dropped, the note included.
                     candidates = [f'{head} · {note} · {extra[lang]}', f'{head} · {extra[lang]}']
             else:
-                candidates = ([f'{head} · {record[index]}'] if record else []) + [head]   # the record is the first thing to drop
+                tease = f' · {teaser[lang]}' if teaser else ''
+                candidates = (([f'{head} · {record[index]}{tease}'] if record and tease else [])
+                              + ([f'{head} · {record[index]}'] if record else [])
+                              + ([f'{head}{tease}'] if tease else [])
+                              + [head])   # the teaser goes first, then the record
             limit = LIMIT_BODY_KO if lang == 'ko' else LIMIT_BODY_EN
             bodies[lang] = next((text for text in candidates
                                  if len(text.replace(FUTURES_PCT_PLACEHOLDER, FUTURES_WIDEST_PCT)) <= limit), None)
