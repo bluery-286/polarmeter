@@ -12,6 +12,7 @@ import argparse
 import copy
 import email.utils
 import hashlib
+import html
 import ipaddress
 import json
 import os
@@ -1211,116 +1212,113 @@ def google_news_url(query: str, *, hl: str = 'ko', gl: str = 'KR', ceid: str = '
     return f'https://news.google.com/rss/search?{params}'
 
 
+# 2.0.7 (형 12-13 "①+④"): 구글 뉴스·연합·NYT·MarketWatch·Yahoo·CNBC RSS는 약관상 개인·비상업용이라 끊었다
+# (out/growth-advice-20261213/polarmeter-news-license.md). 공개 캐시에는 저작권 부담이 없는 1차 자료만 싣는다.
+# - 미 연준: 웹사이트 정보는 퍼블릭 도메인, 출처 표기 권장 (federalreserve.gov/disclaimer.htm)
+# - 한국은행: 공공데이터 자유 이용, 출처가 한국은행임을 표시·가공 시 밝힘 (bok.or.kr 저작권 정책)
+# 언론사 기사 제목을 다시 넣으려면 약관 검토부터(2.0.8 후보: Brave·네이버 비저장 방식).
+OFFICIAL_RELEASE_PROVIDER = 'official-release'
 DEFAULT_FEEDS = [
     {
-        'sourceId': 'rss:google-news:macro-releases-kr',
-        'label': 'Google News RSS — 물가·고용·중앙은행 발표',
+        'sourceId': 'official:fed:press-all',
+        'label': '미 연준(Federal Reserve Board) — 보도자료',
+        'sourceName': '미 연준 보도자료',
+        'region': 'US',
+        'url': 'https://www.federalreserve.gov/feeds/press_all.xml',
+        'licenseNote': 'Federal Reserve Board press release title; public domain (federalreserve.gov/disclaimer.htm), cite the Board',
+    },
+    {
+        'sourceId': 'official:bok:press-all',
+        'label': '한국은행 — 보도자료(전체)',
+        'sourceName': '한국은행 보도자료',
         'region': 'KR',
-        'url': google_news_url('(소비자물가 OR CPI OR PCE OR 고용지표 OR 실업률 OR 한국은행 OR FOMC) (발표 OR 금리 OR 예상 OR 속보) when:1d -관련주 -추천주'),
-    },
-    {
-        'sourceId': 'rss:google-news:macro-releases-us',
-        'label': 'Google News RSS — Inflation employment and central bank releases',
-        'region': 'US',
-        'url': google_news_url('(CPI OR PCE OR payrolls OR unemployment OR FOMC) (release OR decision OR surprise OR inflation) when:1d -portfolio -dividend', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:policy-shocks-kr',
-        'label': 'Google News RSS — 관세·제재·시장 급변',
-        'region': 'KR',
-        'url': google_news_url('(관세 OR 수출통제 OR 제재 OR 휴전 OR 서킷브레이커 OR 환율급등) (발표 OR 합의 OR 발효 OR 철회 OR 속보) when:1d -관련주 -추천주'),
-    },
-    {
-        'sourceId': 'rss:google-news:energy-infrastructure-kr',
-        'label': 'Google News RSS — 에너지 시설·수송 사건',
-        'region': 'KR',
-        'url': google_news_url('(송유관 OR 정유시설 OR 유전 OR 해협 OR 항로) (피격 OR 공격 OR 중단 OR 봉쇄 OR 복구) when:1d -관련주 -추천주'),
-    },
-    {
-        'sourceId': 'rss:google-news:energy-infrastructure-us',
-        'label': 'Google News RSS — Energy infrastructure and transport',
-        'region': 'US',
-        'url': google_news_url('(pipeline OR refinery OR oilfield OR strait) (attack OR outage OR shutdown OR blockade OR restored) when:1d', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:market-context-kr',
-        'label': 'Google News RSS — 시장/환율/반도체',
-        'region': 'KR',
-        'url': google_news_url('코스피 OR 코스닥 OR 나스닥 OR S&P500 OR 원달러 OR 환율 OR 반도체 OR 외국인 OR 연준 OR FOMC OR VIX OR 유가 when:1d -부동산 -동탄 -관광 -굿즈'),
-    },
-    {
-        'sourceId': 'rss:google-news:kr-equity-close',
-        'label': 'Google News RSS — 한국장 마감/수급',
-        'region': 'KR',
-        'url': google_news_url('코스피 코스닥 증시 마감 외국인 기관 수급 환율 반도체 when:1d -추천주 -특징주 -부동산 -공모주'),
-    },
-    {
-        'sourceId': 'rss:google-news:kr-market-flow',
-        'label': 'Google News RSS — 한국장 수급/환율',
-        'region': 'KR',
-        'url': google_news_url('한국 증시 코스피 코스닥 외국인 순매수 순매도 환율 수급 when:1d -추천주 -특징주 -부동산'),
-    },
-    {
-        'sourceId': 'rss:google-news:kr-us-market-bridge',
-        'label': 'Google News RSS — 뉴욕증시/한국장 연결',
-        'region': 'KR',
-        'url': google_news_url('뉴욕증시 나스닥 S&P500 다우 선물 연준 금리 유가 when:1d -추천주 -부동산'),
-    },
-    {
-        'sourceId': 'rss:google-news:market-context-us-major',
-        'label': 'Google News RSS — US market translated',
-        'region': 'US',
-        'url': google_news_url('S&P 500 Nasdaq Dow futures Fed Treasury yield Wall Street stocks when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:us-stock-today',
-        'label': 'Google News RSS — US stock market today',
-        'region': 'US',
-        'url': google_news_url('stock market today S&P 500 Nasdaq Dow Wall Street stocks futures when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:market-context-us-macro',
-        'label': 'Google News RSS — global macro translated',
-        'region': 'US',
-        'url': google_news_url('(Fed OR FOMC OR Treasury OR dollar OR VIX OR oil) (markets OR decision OR yields OR inflation) when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:us-tech-semis',
-        'label': 'Google News RSS — US tech/semis translated',
-        'region': 'US',
-        'url': google_news_url('Nvidia chip stocks semiconductor Nasdaq S&P 500 market when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:us-market-leaders',
-        'label': 'Google News RSS — US market leaders translated',
-        'region': 'US',
-        'url': google_news_url('Nvidia Apple Microsoft Tesla earnings shares Nasdaq S&P 500 market when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:marketwatch:topstories',
-        'label': 'MarketWatch Top Stories',
-        'region': 'US',
-        'url': 'https://feeds.content.dowjones.io/public/rss/mw_topstories',
-    },
-    {
-        'sourceId': 'rss:cnbc:finance',
-        'label': 'CNBC Finance',
-        'region': 'US',
-        'url': 'https://www.cnbc.com/id/10000664/device/rss/rss.html',
-    },
-    {
-        'sourceId': 'rss:nytimes:business',
-        'label': 'New York Times Business',
-        'region': 'US',
-        'url': 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
-    },
-    {
-        'sourceId': 'rss:yahoo-finance:us-market',
-        'label': 'Yahoo Finance RSS — US market ETFs',
-        'region': 'US',
-        'url': 'https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY,QQQ,SOXX,SMH&region=US&lang=en-US',
+        'url': 'https://www.bok.or.kr/portal/bbs/B0000552/news.rss?menuNo=200690',
+        'licenseNote': 'Bank of Korea press release title; public data, source shown as 한국은행',
     },
 ]
+
+
+
+# 2.0.7: 1차 자료(연준·한은 보도자료)는 언론 기사 제목용 거르기에 넣지 않는다. 그 거르기는 기사 문장에서
+# 방향·사건을 읽게 만들어져 있어서 'College Fed Challenge 수상'은 통과하고 국민소득·외환보유액은 잘랐다.
+# 시장에 직접 닿는 발표만 아래 목록으로 고르고, 제목은 원문(한은) 또는 정해 둔 우리말(연준)로, 왜 영향은 우리가 쓴다.
+OFFICIAL_RELEASE_MAX_AGE_HOURS = 72
+OFFICIAL_RELEASE_RULES = [
+    # (출처 접두사, 원문 정규식, 우리말 제목(None이면 원문), category, 왜 영향)
+    ('official:fed', r'\bFOMC statement\b', '미 연준, FOMC 금리 결정 발표', 'central_bank',
+     '미국 기준금리 결정은 달러와 금리를 거쳐 다음 날 한국장 외국인 수급에 영향을 줘요.'),
+    ('official:fed', r'economic projections', '미 연준, FOMC 경제 전망(점도표) 공개', 'central_bank',
+     '연준 위원들이 보는 앞으로의 금리 길이라 미국 금리와 성장주 흐름에 영향을 줘요.'),
+    ('official:fed', r'^Minutes of the Federal Open Market Committee', '미 연준, FOMC 의사록 공개', 'central_bank',
+     '지난 회의에서 위원들이 금리를 어떻게 봤는지 드러나 미국 금리 기대가 움직일 수 있어요.'),
+    ('official:fed', r'\bBeige Book\b', '미 연준, 베이지북(지역 경기 보고서) 공개', 'macro',
+     '미국 경기가 식는지 데워지는지 연준이 보는 근거라 금리 기대에 영향을 줘요.'),
+    ('official:bok', r'통화정책방향|기준금리', None, 'central_bank',
+     '한국 기준금리 결정은 원화 가치와 은행·성장주 흐름에 바로 닿아요.'),
+    ('official:bok', r'금융통화위원회.*의사록|의사록', None, 'central_bank',
+     '금통위원들이 금리를 어떻게 봤는지 드러나 다음 결정 기대가 움직일 수 있어요.'),
+    ('official:bok', r'국제금융.*외환시장 동향', None, 'macro',
+     '환율과 외국인 자금 흐름을 한국은행이 정리한 자료라 원/달러 흐름을 볼 때 써요.'),
+    ('official:bok', r'^\d{4}년 \d{1,2}월 금융시장 동향', None, 'macro',
+     '지난달 주가·금리·환율 흐름을 한국은행이 숫자로 정리한 자료예요.'),
+    ('official:bok', r'국제수지', None, 'macro',
+     '경상수지는 원화 가치와 외국인 수급에 영향을 줘요.'),
+    ('official:bok', r'외환보유액', None, 'macro',
+     '외환보유액은 환율이 크게 흔들릴 때 버틸 힘을 보여 줘요.'),
+    ('official:bok', r'국민소득|경제성장률|GDP', None, 'macro',
+     '성장률은 기업 실적 기대와 금리 길에 함께 영향을 줘요.'),
+    ('official:bok', r'소비자물가|생산자물가|물가상황점검|물가 상황', None, 'macro',
+     '물가 흐름은 한국은행 금리 결정의 핵심 재료예요.'),
+]
+OFFICIAL_CATEGORY_LABEL = {'central_bank': '중앙은행', 'macro': '매크로'}
+
+
+def official_release_card(item: dict[str, Any], safe_url: str) -> tuple[dict[str, Any] | None, str]:
+    source_id = str(item.get('sourceId') or '')
+    headline = html.unescape(str(item.get('headline') or '')).strip()
+    published_dt = parse_utc(item.get('publishedAt'))
+    if not published_dt:
+        return None, 'MISSING_PUBLISHED_AT'
+    age_hours = (current_time() - published_dt).total_seconds() / 3600.0
+    if age_hours > OFFICIAL_RELEASE_MAX_AGE_HOURS:
+        return None, 'OFFICIAL_RELEASE_STALE'
+    if age_hours < -0.25:
+        return None, 'OFFICIAL_RELEASE_FUTURE'
+    for prefix, pattern, ko_title, category, why in OFFICIAL_RELEASE_RULES:
+        if not source_id.startswith(prefix) or not re.search(pattern, headline, re.I):
+            continue
+        english = source_id.startswith('official:fed')
+        display = ko_title or re.sub(r'^\[(?:보도자료|보도참고자료)\]\s*', '', headline)
+        target = 'us' if english else 'kr'
+        return {
+            'headline': display,
+            'displayHeadline': display,
+            'originalHeadline': headline if english else None,
+            'language': 'en' if english else 'ko',
+            'translationNote': '미 연준 원문 제목을 우리말로 옮겼어요.' if english else None,
+            'sourceName': item.get('sourceName') or ('미 연준 보도자료' if english else '한국은행 보도자료'),
+            'publishedAt': item.get('publishedAt'),
+            'url': safe_url,
+            'impactTarget': target,
+            'impactTone': 'neutral',
+            'category': category,
+            'categoryLabel': OFFICIAL_CATEGORY_LABEL[category],
+            'tags': ['금리'] if category == 'central_bank' else ['경제 지표'],
+            'relatedFactors': ['rates'] if category == 'central_bank' else ['macro'],
+            'whyImportant': why,
+            'scoreAnchor': 'official_release_v1',
+            'qualityScore': 1.0,
+            'marketImpactScore': 80.0 if category == 'central_bank' else 60.0,
+            'marketImpactComponents': {'officialRelease': True},
+            'critical': False,
+            'criticalReason': None,
+            'priorityTier': 'STANDARD',
+            'sourceId': source_id,
+            'region': item.get('region') or ('US' if english else 'KR'),
+            'provider': item.get('provider') or OFFICIAL_RELEASE_PROVIDER,
+            'licenseNote': item.get('licenseNote'),
+        }, 'PASS'
+    return None, 'OFFICIAL_RELEASE_NOT_MARKET'
 
 
 def clean_text(value: str | None) -> str:
@@ -3059,10 +3057,7 @@ def _fetch_feed_once(feed: dict[str, str], *, timeout: int, limit: int) -> dict[
             title = clean_text(node.findtext('title'))
             link = safe_public_news_url(clean_text(node.findtext('link')))
             published_at = parse_date(node.findtext('pubDate'))
-            if feed['sourceId'].startswith('rss:google-news'):
-                title, source_name = split_google_news_source(title, 'Google News RSS')
-            else:
-                source_name = feed.get('label', 'RSS').split('—')[0].strip()
+            source_name = feed.get('sourceName') or feed.get('label', 'RSS').split('—')[0].strip()
             if not title or not link:
                 continue
             dedupe_key = title.lower()
@@ -3076,8 +3071,8 @@ def _fetch_feed_once(feed: dict[str, str], *, timeout: int, limit: int) -> dict[
                 'url': link,
                 'sourceId': feed['sourceId'],
                 'region': feed.get('region') or ('US' if 'us' in feed['sourceId'] else 'KR'),
-                'provider': 'public-rss',
-                'licenseNote': 'public RSS headline cache only; no body or image scraping',
+                'provider': OFFICIAL_RELEASE_PROVIDER if feed['sourceId'].startswith('official:') else 'public-rss',
+                'licenseNote': feed.get('licenseNote') or 'public RSS headline cache only; no body or image scraping',
             })
         # RSS ordering is not a freshness contract. Inspect the already bounded
         # response before applying the per-feed cap, otherwise late-listed
@@ -3356,6 +3351,13 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
                 filtered_reasons['DUPLICATE'] = filtered_reasons.get('DUPLICATE', 0) + 1
                 continue
             seen.add(key)
+            if str(item.get('sourceId') or '').startswith('official:'):
+                card, reason = official_release_card(item, safe_url)
+                if card is None:
+                    filtered_reasons[reason] = filtered_reasons.get(reason, 0) + 1
+                else:
+                    out.append(card)
+                continue
             relevance, reason = classify_relevance(headline, item.get('sourceName') or result.get('label') or 'RSS', item.get('publishedAt'))
             if not relevance:
                 filtered_reasons[reason] = filtered_reasons.get(reason, 0) + 1
@@ -3500,7 +3502,7 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
                 'priorityTier': 'CRITICAL' if energy_critical(headline) else relevance.get('priorityTier') or ('CRITICAL' if relevance.get('critical') else 'STANDARD'),
                 'sourceId': item.get('sourceId') or result.get('sourceId'),
                 'region': item.get('region') or result.get('region') or ('US' if relevance['impactTarget'] == 'us' else 'KR'),
-                'provider': 'public-rss',
+                'provider': item.get('provider') or 'public-rss',
                 'licenseNote': item.get('licenseNote') or 'public RSS headline cache only; no body or image scraping',
             })
     def sort_key(item: dict[str, Any]) -> tuple[int, int, float, float, int]:
@@ -3794,7 +3796,8 @@ def news_dedupe_key(item: dict[str, Any]) -> str:
     if url:
         parsed = urllib.parse.urlparse(url)
         params = urllib.parse.parse_qs(parsed.query)
-        article_id = (params.get('url') or params.get('u') or [''])[0]
+        # 2.0.7: 한국은행 보도자료는 모두 .../view.do?nttId=… 라서 경로만 보면 전부 '중복'으로 잘렸다.
+        article_id = (params.get('url') or params.get('u') or params.get('nttid') or [''])[0]
         if article_id:
             return f'url:{article_id.lower()}'
         if parsed.netloc and parsed.path and parsed.path != '/':
