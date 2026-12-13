@@ -413,7 +413,7 @@ def check_case7_scoring() -> None:
     row = row_of(opened, '2026-11-06')
     assert row['state'] == 'open_scored' and row['actual']['openPct'] == -2.24 and row['actual']['closePct'] is None, row
     assert row['actual']['source'] == 'naver_index_price' and row['result'] == {'openHit': True, 'closeHit': None, 'openInBand': True}, row
-    assert opened['phase'] == 'kr_open' and opened['current']['copy']['openResult']['ko'] == '시가 −2.2%, 예보 적중'
+    assert opened['phase'] == 'kr_open' and opened['current']['copy']['openResult']['ko'] == '시가 −2.2%, 예보 맞힘'
     wait = run('2026-11-06T15:39:00', opened)  # the Naver row already holds the final close; the gate must hold
     assert row_of(wait, '2026-11-06')['state'] == 'open_scored' and row_of(wait, '2026-11-06')['actual']['closePct'] is None
     closed = run('2026-11-06T15:40:00', wait)
@@ -793,7 +793,7 @@ def check_case11_copy() -> None:
     done = run('2026-11-06T15:40:00', run('2026-11-06T06:45:00'))['current']['copy']
     check_copy_rules(done, 'live 2026-11-06 15:40')
     assert done['say']['id'] == 'H7' and done['resultTitle']['ko'] == '오늘 예보 결과', done  # -2.24 is inside -4.37..-2.07
-    assert done['resultHeadline']['ko'] == '오늘은 예보대로였어요' and done['resultBadge']['ko'] == '방향 적중', done
+    assert done['resultHeadline']['ko'] == '오늘은 예보대로였어요' and done['resultBadge']['ko'] == '방향 맞힘', done
     assert [r['key'] for r in done['resultRows']] == ['open', 'open_size', 'close'], 'the close size is not forecast, so it is not scored'
     assert [r['hit'] for r in done['resultRows']] == [True, True, None], 'the close is recorded, not scored on the card'
     # Titles for every table row, both languages (SPEC §4.3), with the weekday swap.
@@ -820,9 +820,9 @@ def check_case11_copy() -> None:
     hit_out = synthetic_row('down', 'strong', 'closed_scored', open_pct=-2.2, close_pct=-6.0, intraday=-3.9, in_band=False)
     wrong = synthetic_row('down', 'strong', 'closed_scored', open_pct=0.4, close_pct=0.2, intraday=-0.2, in_band=False)
     nocall = synthetic_row('none', 'weak', 'closed_scored', open_pct=-0.4, close_pct=-0.6, intraday=-0.2)
-    assert head(hit_in) == ({'ko': '오늘은 예보대로였어요', 'en': 'Today went as forecast'}, {'ko': '방향 적중', 'en': 'Direction right', 'tone': 'plus'})
+    assert head(hit_in) == ({'ko': '오늘은 예보대로였어요', 'en': 'Today went as forecast'}, {'ko': '방향 맞힘', 'en': 'Direction right', 'tone': 'plus'})
     assert head(hit_out) == ({'ko': '방향은 맞았고, 크기는 빗나갔어요', 'en': 'Direction was right, size was off'},
-                             {'ko': '방향 적중', 'en': 'Direction right', 'tone': 'plus'})
+                             {'ko': '방향 맞힘', 'en': 'Direction right', 'tone': 'plus'})
     assert head(wrong) == ({'ko': '오늘 예보는 빗나갔어요', 'en': "Today's call was wrong"}, {'ko': '빗나감', 'en': 'Missed', 'tone': 'minus'})
     assert head(nocall) == ({'ko': '오늘은 방향을 내지 않았어요', 'en': 'No call today'}, {'ko': '방향 없음', 'en': 'No call', 'tone': 'neutral'})
     assert head(wrong, '2026-11-03')[0] == {'ko': '11월 3일 예보는 빗나갔어요', 'en': "Nov 3's call was wrong"}

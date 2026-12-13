@@ -1001,7 +1001,7 @@ def open_result_copy(row: Mapping[str, Any]) -> dict[str, str]:
     if pred['openCall'] == 'none':
         return {'ko': f'시가 {value}, 방향 예보 없음', 'en': f'Open {value}: no call made'}
     if result['openHit']:
-        return {'ko': f'시가 {value}, 예보 적중', 'en': f'Open {value}: call was right'}
+        return {'ko': f'시가 {value}, 예보 맞힘', 'en': f'Open {value}: call was right'}
     return {'ko': f'시가 {value}, 예보 빗나감', 'en': f'Open {value}: call was wrong'}
 
 
@@ -1042,7 +1042,7 @@ def result_headline_copy(row: Mapping[str, Any], today: date) -> tuple[dict[str,
         return ({'ko': f'{ko_day} 예보는 빗나갔어요',
                  'en': "Today's call was wrong" if is_today else f"{en_day}'s call was wrong"},
                 {'ko': '빗나감', 'en': 'Missed', 'tone': 'minus'})
-    badge = {'ko': '방향 적중', 'en': 'Direction right', 'tone': 'plus'}
+    badge = {'ko': '방향 맞힘', 'en': 'Direction right', 'tone': 'plus'}
     if result.get('openInBand') is True:
         return ({'ko': f'{ko_day}은 예보대로였어요',
                  'en': 'Today went as forecast' if is_today else f'{en_day} went as forecast'}, badge)

@@ -77,7 +77,7 @@ EVENING_QUIET_KO = '오늘 밤은 출발 방향이 뚜렷하지 않아요'
 EVENING_QUIET_EN = 'No clear start tonight'
 
 TITLE_MORNING = {'ko': '꽁치 예보 · 오늘 한국장', 'en': 'Ggongchi forecast · Korea today'}
-TITLE_HIT = {'ko': '꽁치 예보 채점 · 적중', 'en': 'Ggongchi forecast result · Hit'}
+TITLE_HIT = {'ko': '꽁치 예보 채점 · 맞힘', 'en': 'Ggongchi forecast result · Hit'}
 TITLE_MISS = {'ko': '꽁치 예보 채점 · 빗나감', 'en': 'Ggongchi forecast result · Miss'}
 
 # The lead sentence of a call-day body is the forecast card's title after the comma, word for word (SPEC §13.4 supplement):
@@ -135,8 +135,8 @@ def counts(node: Any) -> tuple[int, int] | None:
 def record_clause(scorecard: Any) -> tuple[str, str] | None:
     """The record piece, from real forecasts only (SPEC §13.4 supplement); None leaves the piece out.
 
-    All of the recent 20 sessions are live forecasts (`liveSessions == sessions`): '최근 14번 중 13번 적중'.
-    Otherwise, at least 5 live calls so far: '지금까지 6번 중 5번 적중'. Fewer: nothing. Days recomputed from past
+    All of the recent 20 sessions are live forecasts (`liveSessions == sessions`): '최근 맞힘 13번 · 빗나감 1번'.
+    Otherwise, at least 5 live calls so far: '지금까지 맞힘 5번 · 빗나감 1번'. Fewer: nothing. Days recomputed from past
     data (backfill) are never counted into a sentence that says 'recent'.
     """
     if not isinstance(scorecard, Mapping):
@@ -145,10 +145,10 @@ def record_clause(scorecard: Any) -> tuple[str, str] | None:
     got = counts(recent)
     sessions, live_sessions = cb.num((recent or {}).get('sessions')), cb.num((recent or {}).get('liveSessions'))
     if got and got[0] >= 1 and sessions and live_sessions == sessions:
-        return f'최근 {got[0]}번 중 {got[1]}번 적중', f'{got[1]} of last {got[0]} calls right'
+        return f'최근 맞힘 {got[1]}번 · 빗나감 {got[0] - got[1]}번', f'last {got[0]} calls: {got[1]} right, {got[0] - got[1]} wrong'
     live = counts(scorecard.get('live'))
     if live and live[0] >= RECORD_MIN_LIVE_CALLS:
-        return f'지금까지 {live[0]}번 중 {live[1]}번 적중', f'{live[1]} of {live[0]} calls right so far'
+        return f'지금까지 맞힘 {live[1]}번 · 빗나감 {live[0] - live[1]}번', f'so far: {live[1]} right, {live[0] - live[1]} wrong'
     return None
 
 
