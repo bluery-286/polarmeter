@@ -19,9 +19,10 @@ def main():
     assert not critical_market_event('사우디 정유시설 damage report')[0]
     for headline in ('송유관 신설 사업 설명', 'Pipeline maintenance training course'):
         assert not critical_market_event(headline)[0], headline
-    for suffix in ('kr', 'us'):
-        feed = next(f for f in DEFAULT_FEEDS if f['sourceId'] == f'rss:google-news:energy-infrastructure-{suffix}')
-        assert feed['url'].startswith('https://news.google.com/rss/search?')
+    # 2.0.7: 공개 캐시는 1차 자료(연준·한은 보도자료)만 모은다. 개인·비상업 RSS가 다시 들어오면 안 된다.
+    hosts = {f['url'].split('/')[2] for f in DEFAULT_FEEDS}
+    assert hosts == {'www.federalreserve.gov', 'www.bok.or.kr'}, hosts
+    assert all(f['sourceId'].startswith('official:') and f.get('licenseNote') for f in DEFAULT_FEEDS)
     assert energy_supply_risk('Oil prices surge as Saudi pipeline shutdown continues')
     assert not energy_supply_risk('Pipeline restored after attack')
     assert '사우디 송유관 가동 중단' in koreanize_english_headline('Oil prices surge as Saudi pipeline shutdown continues')

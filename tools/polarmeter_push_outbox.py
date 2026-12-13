@@ -77,7 +77,7 @@ EVENING_QUIET_KO = '오늘 밤은 출발 방향이 뚜렷하지 않아요'
 EVENING_QUIET_EN = 'No clear start tonight'
 
 TITLE_MORNING = {'ko': '꽁치 예보 · 오늘 한국장', 'en': 'Ggongchi forecast · Korea today'}
-TITLE_HIT = {'ko': '꽁치 예보 채점 · 적중', 'en': 'Ggongchi forecast result · Hit'}
+TITLE_HIT = {'ko': '꽁치 예보 채점 · 맞힘', 'en': 'Ggongchi forecast result · Hit'}
 TITLE_MISS = {'ko': '꽁치 예보 채점 · 빗나감', 'en': 'Ggongchi forecast result · Miss'}
 
 # The lead sentence of a call-day body is the forecast card's title after the comma, word for word (SPEC §13.4 supplement):
@@ -135,8 +135,8 @@ def counts(node: Any) -> tuple[int, int] | None:
 def record_clause(scorecard: Any) -> tuple[str, str] | None:
     """The record piece, from real forecasts only (SPEC §13.4 supplement); None leaves the piece out.
 
-    All of the recent 20 sessions are live forecasts (`liveSessions == sessions`): '최근 14번 중 13번 적중'.
-    Otherwise, at least 5 live calls so far: '지금까지 6번 중 5번 적중'. Fewer: nothing. Days recomputed from past
+    All of the recent 20 sessions are live forecasts (`liveSessions == sessions`): '최근 맞힘 13번 · 빗나감 1번'.
+    Otherwise, at least 5 live calls so far: '지금까지 맞힘 5번 · 빗나감 1번'. Fewer: nothing. Days recomputed from past
     data (backfill) are never counted into a sentence that says 'recent'.
     """
     if not isinstance(scorecard, Mapping):
@@ -145,10 +145,10 @@ def record_clause(scorecard: Any) -> tuple[str, str] | None:
     got = counts(recent)
     sessions, live_sessions = cb.num((recent or {}).get('sessions')), cb.num((recent or {}).get('liveSessions'))
     if got and got[0] >= 1 and sessions and live_sessions == sessions:
-        return f'최근 {got[0]}번 중 {got[1]}번 적중', f'{got[1]} of last {got[0]} calls right'
+        return f'최근 맞힘 {got[1]}번 · 빗나감 {got[0] - got[1]}번', f'Last {got[0]} calls: {got[1]} right, {got[0] - got[1]} wrong'
     live = counts(scorecard.get('live'))
     if live and live[0] >= RECORD_MIN_LIVE_CALLS:
-        return f'지금까지 {live[0]}번 중 {live[1]}번 적중', f'{live[1]} of {live[0]} calls right so far'
+        return f'지금까지 맞힘 {live[1]}번 · 빗나감 {live[0] - live[1]}번', f'So far: {live[1]} right, {live[0] - live[1]} wrong'
     return None
 
 
@@ -193,6 +193,11 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
         if stat is None:
             return None
         bodies = {}
+        # 2026-12-12 (형 승인 묶음 '출근길 3초 브리핑', 애착이 제품 검토): 알림만 보고 끝나지 않게 '앱을 열 이유'를 한 토막
+        # 붙인다. 카드에 실제로 있는 근거 칩 수만 말하고, 글자 수가 넘치면 기록보다 먼저 뺀다.
+        chips = copy.get('chips') if isinstance(copy.get('chips'), list) else []
+        reasons = len([c for c in chips if text_pair(c)])
+        teaser = {'ko': f'근거 {reasons}가지는 앱에서', 'en': f'{reasons} reasons in the app'} if reasons >= 2 else None
         issued = mf.issued_note_copy(current)   # QA 2026-11-21 P1-1: a Saturday forecast says it is Saturday's
         extra = clause if issued else None
         for index, lang in enumerate(LANGS):
@@ -205,7 +210,11 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
                     # The futures line comes before everything else that may be dropped, the note included.
                     candidates = [f'{head} · {note} · {extra[lang]}', f'{head} · {extra[lang]}']
             else:
-                candidates = ([f'{head} · {record[index]}'] if record else []) + [head]   # the record is the first thing to drop
+                tease = f' · {teaser[lang]}' if teaser else ''
+                candidates = (([f'{head} · {record[index]}{tease}'] if record and tease else [])
+                              + ([f'{head} · {record[index]}'] if record else [])
+                              + ([f'{head}{tease}'] if tease else [])
+                              + [head])   # the teaser goes first, then the record
             limit = LIMIT_BODY_KO if lang == 'ko' else LIMIT_BODY_EN
             bodies[lang] = next((text for text in candidates
                                  if len(text.replace(FUTURES_PCT_PLACEHOLDER, FUTURES_WIDEST_PCT)) <= limit), None)
