@@ -45,6 +45,25 @@ def main():
         assert '미 연준, FOMC 금리 결정 발표' in heads and '2026년 10월 금융시장 동향' not in heads, heads
         assert all(s.get('issueClusterKey') and s.get('whyImportant') for s in selected)
         assert not any('공모전' in h for h in heads)
+        # 재검토 12-13: 피드가 하나 실패해 모자라도 지난 공개판의 공식 발표로 3건을 채운다. 뉴스 0건이 health를 깨지 않는다.
+        import polarmeter_free_cache_worker as worker
+        fed_only = [{'items': [item('official:fed:press-all', 'Federal Reserve issues FOMC statement', hours_ago=5)]}]
+        one, _ = probe.normalize_items(fed_only, 30)
+        assert len(one) == 1
+        previous = {'news': {'items': [
+            {'headline': '2026년 11월 국제수지(잠정)', 'url': bok.format(11), 'provider': probe.OFFICIAL_RELEASE_PROVIDER, 'publishedAt': '2026-12-01T00:00:00Z'},
+            {'headline': '언론 기사', 'url': 'https://news.example/a', 'provider': 'rss', 'publishedAt': '2026-12-10T00:00:00Z'},
+            {'headline': '2026년 11월말 외환보유액', 'url': bok.format(12), 'provider': probe.OFFICIAL_RELEASE_PROVIDER, 'publishedAt': '2026-12-03T00:00:00Z'},
+            {'headline': '중복', 'url': one[0]['url'], 'provider': probe.OFFICIAL_RELEASE_PROVIDER, 'publishedAt': '2026-12-09T00:00:00Z'},
+        ]}}
+        snap = {'news': {'items': list(one)}}
+        assert worker.pad_official_news_for_old_apps(snap, previous) == 2
+        assert [i['headline'] for i in snap['news']['items']][1:] == ['2026년 11월말 외환보유액', '2026년 11월 국제수지(잠정)']
+        assert worker.OFFICIAL_RELEASE_PROVIDER == probe.OFFICIAL_RELEASE_PROVIDER
+        assert worker.pad_official_news_for_old_apps({'news': {'items': [{}, {}, {}]}}, previous) == 0
+        health = worker.public_health({'snapshotStatus': 'partial', 'okNewsCount': 0,
+                                       'dataQuality': {'coreCoverageRatio': 0.9, 'displayMode': 'live'}})
+        assert health['ok'] is True, '뉴스 0건이어도 health는 ok여야 발행이 이어진다'
     finally:
         probe.set_clock(None)
     print('PASS official release news')
