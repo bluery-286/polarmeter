@@ -48,7 +48,9 @@ PROVIDER_SYMBOL_FIELDS = {
     'fmp-free': 'fmp', 'bok-ecos-free': 'bok_ecos',
     'data-go-kr-free': 'data_go_kr', 'data-go-kr-index-free': 'data_go_kr_index',
 }
-MIN_PUBLISHABLE_NEWS_ITEMS = 10
+# 12-13 뉴스가 연준·한은 보도자료로 바뀌어 하루 0~수 건이다. 뉴스 개수로 발행을 막지 않는다
+# (시장 숫자·아침 예보·푸시 outbox가 멈추면 안 됨). 칸이 없거나 모양이 틀린 것만 막는다.
+MIN_PUBLISHABLE_NEWS_ITEMS = 0
 NEWS_SHORTFALL_FALLBACK_MAX_AGE = timedelta(hours=2)
 PUBLISHABLE_DISPLAY_MODES = {'normal', 'limited', 'fallback', 'collecting'}
 PUBLISHABLE_HISTORY_VERSIONS = {'temperature-history-v1'}

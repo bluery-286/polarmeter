@@ -199,9 +199,15 @@ def main() -> None:
         assert not prepare.recent_publishable_public_payload(
             public_payload(now, timedelta(hours=2, seconds=1)), now=now,
         ), 'snapshots older than 2 hours must be rejected'
-        assert not prepare.recent_publishable_public_payload(
-            public_payload(now, timedelta(minutes=5), news_count=9), now=now,
-        ), 'fallback must still satisfy the 10-news minimum'
+        with patch.object(prepare, 'MIN_PUBLISHABLE_NEWS_ITEMS', 10):
+            assert not prepare.recent_publishable_public_payload(
+                public_payload(now, timedelta(minutes=5), news_count=9), now=now,
+            ), 'fallback must still satisfy the news minimum when one is set'
+        # 12-13: 공식 발표만 남아 뉴스가 0~1건이어도 발행은 계속돼야 한다.
+        assert prepare.MIN_PUBLISHABLE_NEWS_ITEMS == 0
+        assert prepare.recent_publishable_public_payload(
+            public_payload(now, timedelta(minutes=5), news_count=0), now=now,
+        ), 'an official-releases-only payload with no news must stay publishable'
         assert not prepare.reuse_recent_public_payload_for_news_shortfall(
             output_dir,
             recent_fallback,

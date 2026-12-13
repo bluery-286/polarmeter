@@ -178,8 +178,8 @@ def validate_payload(out: Path) -> dict:
         raise AssertionError('cached news policy fields must be false')
     if news.get('bodyScrapingEnabled') is not False or news.get('imageScrapingEnabled') is not False:
         raise AssertionError('cached news must not scrape body/images')
-    if len(news.get('items') or []) < 10:
-        raise AssertionError('pages snapshot must include a useful cached RSS headline pool for B1 QA')
+    if not isinstance(news.get('items'), list):
+        raise AssertionError('pages snapshot must expose a news item list (may be empty: official releases only)')
     for item in news.get('items') or []:
         if not item.get('categoryLabel') or not item.get('whyImportant') or item.get('scoreAnchor') != 'market_temperature_context':
             raise AssertionError('pages snapshot news must expose category and market-temperature evidence anchor')
@@ -198,7 +198,8 @@ def validate_payload(out: Path) -> dict:
         headline_bundle = ' '.join(str(item.get(key) or '') for key in ('headline', 'displayHeadline', 'originalHeadline'))
         if is_expired_cpi_preview(headline_bundle, snapshot.get('generatedAt'), item.get('publishedAt')):
             raise AssertionError(f'pages snapshot must not keep an expired CPI preview: {item.get("headline")}')
-    if manifest.get('okNewsCount', 0) < 10:
+    okn = manifest.get('okNewsCount')
+    if not isinstance(okn, int) or isinstance(okn, bool) or okn < 0:
         raise AssertionError('manifest must expose cached news count')
     if not isinstance(manifest.get('newsTtlMinutes'), int) or not manifest.get('newsNextRefreshAt'):
         raise AssertionError('manifest must expose cached news TTL metadata')
