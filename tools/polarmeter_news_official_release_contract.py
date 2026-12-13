@@ -30,6 +30,21 @@ def main():
         b = probe.news_dedupe_key({'url': 'https://www.bok.or.kr/portal/bbs/B0000502/view.do?nttId=11067672&menuNo=200690', 'headline': 'b'})
         assert a != b, '한은 보도자료가 같은 경로라 중복으로 잘리면 안 됨'
         assert not any('google' in f['url'] or 'yna' in f['url'] for f in probe.DEFAULT_FEEDS)
+        # 2.0.6 이하 앱은 뉴스 3건 미만이면 공개 캐시 전체를 버린다: 72시간 넘은 발표로 3건까지 채운다(대체 감사 12-13).
+        bok = 'https://www.bok.or.kr/portal/bbs/B0000502/view.do?nttId={}&menuNo=200690'
+        feed = [{'items': [
+            item('official:fed:press-all', 'Federal Reserve issues FOMC statement', hours_ago=5),
+            item('official:bok:press-all', '2026년 11월 국제수지(잠정)', hours_ago=200, url=bok.format(1)),
+            item('official:bok:press-all', '2026년 11월말 외환보유액', hours_ago=300, url=bok.format(2)),
+            item('official:bok:press-all', '2026년 10월 금융시장 동향', hours_ago=400, url=bok.format(3)),
+            item('official:bok:press-all', '「화폐사랑 콘텐츠 공모전」 수상작 선정', hours_ago=100, url=bok.format(4)),
+        ]}]
+        selected, _ = probe.normalize_items(feed, 30)
+        assert len(selected) == probe.OLD_APP_MIN_NEWS_ITEMS, [s['headline'] for s in selected]
+        heads = [s['headline'] for s in selected]
+        assert '미 연준, FOMC 금리 결정 발표' in heads and '2026년 10월 금융시장 동향' not in heads, heads
+        assert all(s.get('issueClusterKey') and s.get('whyImportant') for s in selected)
+        assert not any('공모전' in h for h in heads)
     finally:
         probe.set_clock(None)
     print('PASS official release news')

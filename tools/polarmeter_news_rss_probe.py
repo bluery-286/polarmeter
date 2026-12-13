@@ -1243,6 +1243,10 @@ DEFAULT_FEEDS = [
 # 방향·사건을 읽게 만들어져 있어서 'College Fed Challenge 수상'은 통과하고 국민소득·외환보유액은 잘랐다.
 # 시장에 직접 닿는 발표만 아래 목록으로 고르고, 제목은 원문(한은) 또는 정해 둔 우리말(연준)로, 왜 영향은 우리가 쓴다.
 OFFICIAL_RELEASE_MAX_AGE_HOURS = 72
+# 2.0.6 이하 앱은 공개 캐시에 뉴스(제목+주소)가 3건 미만이면 캐시 전체를 버린다(remoteCacheAdapter
+# assertSnapshotPolicy). 72시간 안 발표가 모자라면 규칙에 맞는 더 오래된 발표로 3건까지 채운다.
+# 2.0.7 앱은 72시간 넘은 것을 화면에서 숨긴다.
+OLD_APP_MIN_NEWS_ITEMS = 3
 OFFICIAL_RELEASE_RULES = [
     # (출처 접두사, 원문 정규식, 우리말 제목(None이면 원문), category, 왜 영향)
     ('official:fed', r'\bFOMC statement\b', '미 연준, FOMC 금리 결정 발표', 'central_bank',
@@ -1273,14 +1277,14 @@ OFFICIAL_RELEASE_RULES = [
 OFFICIAL_CATEGORY_LABEL = {'central_bank': '중앙은행', 'macro': '매크로'}
 
 
-def official_release_card(item: dict[str, Any], safe_url: str) -> tuple[dict[str, Any] | None, str]:
+def official_release_card(item: dict[str, Any], safe_url: str, *, ignore_age: bool = False) -> tuple[dict[str, Any] | None, str]:
     source_id = str(item.get('sourceId') or '')
     headline = html.unescape(str(item.get('headline') or '')).strip()
     published_dt = parse_utc(item.get('publishedAt'))
     if not published_dt:
         return None, 'MISSING_PUBLISHED_AT'
     age_hours = (current_time() - published_dt).total_seconds() / 3600.0
-    if age_hours > OFFICIAL_RELEASE_MAX_AGE_HOURS:
+    if age_hours > OFFICIAL_RELEASE_MAX_AGE_HOURS and not ignore_age:
         return None, 'OFFICIAL_RELEASE_STALE'
     if age_hours < -0.25:
         return None, 'OFFICIAL_RELEASE_FUTURE'
@@ -3333,6 +3337,7 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
     seen: set[str] = set()
     seen_display_headlines: set[str] = set()
     filtered_reasons: dict[str, int] = {}
+    official_reserve: list[dict[str, Any]] = []
     for result in feed_results:
         for item in result.get('items', []):
             headline = item['headline']
@@ -3355,6 +3360,10 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
                 card, reason = official_release_card(item, safe_url)
                 if card is None:
                     filtered_reasons[reason] = filtered_reasons.get(reason, 0) + 1
+                    if reason == 'OFFICIAL_RELEASE_STALE':
+                        old_card, _ = official_release_card(item, safe_url, ignore_age=True)
+                        if old_card is not None:
+                            official_reserve.append(old_card)
                 else:
                     out.append(card)
                 continue
@@ -3659,6 +3668,17 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
                 seen_balanced.add(key)
                 break
     selected = sorted(balanced[:max_items], key=sort_key, reverse=True)
+    if len(selected) < OLD_APP_MIN_NEWS_ITEMS and official_reserve:
+        taken = {item.get('url') for item in selected}
+        for old_card in sorted(official_reserve, key=lambda c: str(c.get('publishedAt') or ''), reverse=True):
+            if len(selected) >= OLD_APP_MIN_NEWS_ITEMS:
+                break
+            if old_card.get('url') in taken:
+                continue
+            taken.add(old_card.get('url'))
+            old_card.setdefault('issueClusterKey', issue_cluster_key(old_card))
+            selected.append(old_card)
+            filtered_reasons['OFFICIAL_RELEASE_OLD_APP_PAD'] = filtered_reasons.get('OFFICIAL_RELEASE_OLD_APP_PAD', 0) + 1
     return selected, {
         'filteredReasons': filtered_reasons,
         'filteredOutCount': sum(filtered_reasons.values()),
