@@ -437,7 +437,7 @@ def check_case7_scoring() -> None:
             if day in prices:
                 prices[day]['open'] = None
                 prices[day]['close'] = None
-    held = run('2026-11-10T09:30:00', issued, prices_edit=no_open)  # 11-09 and 11-10 so far: 2 trading days
+    held = run('2026-11-10T09:30:00', issued, prices_edit=no_open)  # 11-09 and 11-10 So far: 2 trading days
     assert row_of(held, '2026-11-06')['state'] == 'issued'
     voided = run('2026-11-11T09:30:00', held, prices_edit=no_open)
     assert row_of(voided, '2026-11-06')['state'] == 'void', row_of(voided, '2026-11-06')

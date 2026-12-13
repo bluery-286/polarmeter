@@ -145,10 +145,10 @@ def record_clause(scorecard: Any) -> tuple[str, str] | None:
     got = counts(recent)
     sessions, live_sessions = cb.num((recent or {}).get('sessions')), cb.num((recent or {}).get('liveSessions'))
     if got and got[0] >= 1 and sessions and live_sessions == sessions:
-        return f'최근 맞힘 {got[1]}번 · 빗나감 {got[0] - got[1]}번', f'last {got[0]} calls: {got[1]} right, {got[0] - got[1]} wrong'
+        return f'최근 맞힘 {got[1]}번 · 빗나감 {got[0] - got[1]}번', f'Last {got[0]} calls: {got[1]} right, {got[0] - got[1]} wrong'
     live = counts(scorecard.get('live'))
     if live and live[0] >= RECORD_MIN_LIVE_CALLS:
-        return f'지금까지 맞힘 {live[1]}번 · 빗나감 {live[0] - live[1]}번', f'so far: {live[1]} right, {live[0] - live[1]} wrong'
+        return f'지금까지 맞힘 {live[1]}번 · 빗나감 {live[0] - live[1]}번', f'So far: {live[1]} right, {live[0] - live[1]} wrong'
     return None
 
 

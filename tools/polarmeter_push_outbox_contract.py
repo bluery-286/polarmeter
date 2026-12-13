@@ -253,7 +253,7 @@ def check_copy_examples() -> None:
     item = only(build(snapshot(current_row('down'), card=scorecard(14, 13)), '2026-11-06T06:00:00', 'call, strong down'))
     assert item['title'] == {'ko': '꽁치 예보 · 오늘 한국장', 'en': 'Ggongchi forecast · Korea today'}, item['title']
     assert item['body']['ko'] == '크게 밀려서 시작할 것으로 보여요. 코스피 시가 −3% 안팎 · 최근 맞힘 13번 · 빗나감 1번', item['body']['ko']
-    assert item['body']['en'] == 'Korea looks set to open sharply lower. KOSPI open around −3% · last 14 calls: 13 right, 1 wrong', item['body']['en']
+    assert item['body']['en'] == 'Korea looks set to open sharply lower. KOSPI open around −3% · Last 14 calls: 13 right, 1 wrong', item['body']['en']
     # 방향 없는 날
     item = only(build(snapshot(current_row('none', spy=0.21, soxx=-0.33)), '2026-11-06T06:00:00', 'no call'))
     assert item['body']['ko'] == '오늘은 방향을 내지 않아요. 밤사이 S&P500 +0.2%, 미국 반도체 −0.3%', item['body']
@@ -263,13 +263,13 @@ def check_copy_examples() -> None:
     item = only(build(snapshot(done, card=scorecard(15, 14)), '2026-11-06T15:50:00', 'result, hit'))
     assert item['title'] == {'ko': '꽁치 예보 채점 · 맞힘', 'en': 'Ggongchi forecast result · Hit'}, item['title']
     assert item['body']['ko'] == '시가 −2.2%(예보 −3% 안팎), 종가 −6.0%. 최근 맞힘 14번 · 빗나감 1번', item['body']['ko']
-    assert item['body']['en'] == 'Open −2.2% (forecast around −3%), close −6.0%. last 15 calls: 14 right, 1 wrong', item['body']['en']
+    assert item['body']['en'] == 'Open −2.2% (forecast around −3%), close −6.0%. Last 15 calls: 14 right, 1 wrong', item['body']['en']
     # 채점: 빗나감 (예보는 하락, 시가는 올라서 시작) - sent the same way: a missed day is not hidden
     missed = current_row('down', state='closed_scored', actual_open=0.4, actual_close=-1.0, hit=False)
     item = only(build(snapshot(missed, card=scorecard(15, 13)), '2026-11-06T15:50:00', 'result, miss'))
     assert item['title'] == {'ko': '꽁치 예보 채점 · 빗나감', 'en': 'Ggongchi forecast result · Miss'}, item['title']
     assert item['body']['ko'] == '예보는 하락 출발, 실제 시가 +0.4%. 최근 맞힘 13번 · 빗나감 2번', item['body']['ko']
-    assert item['body']['en'] == 'Called a lower open; actual open +0.4%. last 15 calls: 13 right, 2 wrong', item['body']['en']
+    assert item['body']['en'] == 'Called a lower open; actual open +0.4%. Last 15 calls: 13 right, 2 wrong', item['body']['en']
     # the miss of an up call reads the other way round
     up_missed = current_row('up', open_pct=1.4, state='closed_scored', actual_open=-0.6, actual_close=-1.2, hit=False)
     item = only(build(snapshot(up_missed, card=scorecard(12, 9)), '2026-11-06T15:50:00', 'result, up miss'))
@@ -323,10 +323,10 @@ def check_record_piece() -> None:
     some = scorecard(14, 13, live_sessions=9, live_calls=6, live_hits=5)
     body = only(build(snapshot(down, card=some), '2026-11-06T06:00:00', 'record: so far'))['body']
     assert body['ko'] == '크게 밀려서 시작할 것으로 보여요. 코스피 시가 −3% 안팎 · 지금까지 맞힘 5번 · 빗나감 1번', body['ko']
-    assert body['en'] == 'Korea looks set to open sharply lower. KOSPI open around −3% · so far: 5 right, 1 wrong', body['en']
+    assert body['en'] == 'Korea looks set to open sharply lower. KOSPI open around −3% · So far: 5 right, 1 wrong', body['en']
     body = only(build(snapshot(done, card=some), '2026-11-06T15:50:00', 'record: so far, hit'))['body']
     assert body['ko'] == '시가 −2.2%(예보 −3% 안팎), 종가 −6.0%. 지금까지 맞힘 5번 · 빗나감 1번', body['ko']
-    assert body['en'] == 'Open −2.2% (forecast around −3%), close −6.0%. so far: 5 right, 1 wrong', body['en']
+    assert body['en'] == 'Open −2.2% (forecast around −3%), close −6.0%. So far: 5 right, 1 wrong', body['en']
     body = only(build(snapshot(miss, card=some), '2026-11-06T15:50:00', 'record: so far, miss'))['body']
     assert body['ko'] == '예보는 하락 출발, 실제 시가 +0.4%. 지금까지 맞힘 5번 · 빗나감 1번', body['ko']
     # exactly 5 is enough, a live total that does not add up is not printed
@@ -338,7 +338,7 @@ def check_record_piece() -> None:
     full = scorecard(14, 13, live_sessions=20, live_calls=40, live_hits=35)
     body = only(build(snapshot(down, card=full), '2026-11-06T06:00:00', 'record: recent'))['body']
     assert body['ko'] == '크게 밀려서 시작할 것으로 보여요. 코스피 시가 −3% 안팎 · 최근 맞힘 13번 · 빗나감 1번', body['ko']
-    assert body['en'].endswith('last 14 calls: 13 right, 1 wrong'), body['en']
+    assert body['en'].endswith('Last 14 calls: 13 right, 1 wrong'), body['en']
     # all live but nothing to count in the window (no call in 20 days): no piece
     empty = scorecard(0, 0, live_sessions=20, live_calls=0, live_hits=0)
     assert '맞힘' not in only(build(snapshot(down, card=empty), '2026-11-06T06:00:00', 'record: empty'))['body']['ko']
