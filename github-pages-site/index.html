@@ -44,6 +44,8 @@
       fetch('market-snapshot-latest.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         var mf = d && d.morningForecast, cur = mf && mf.current, copy = cur && cur.copy;
         if (!copy || !copy.title || !copy.title.ko) return;
+        // Codex 리뷰(PR #109): 예보 계산이 실패해 unavailable이면 남아 있는 옛 예보를 새 시각으로 띄우지 않는다.
+        if (mf.status === 'unavailable') return;
         // 12-12 애착이 검수: 지난 거래일 예보는 오늘 것처럼 보이지 않게 띄우지 않는다. 기준 시각은 예보를 낸 때.
         var two = function (n) { return (n < 10 ? '0' : '') + n; };
         var kNow = new Date(Date.now() + 9 * 3600000);
