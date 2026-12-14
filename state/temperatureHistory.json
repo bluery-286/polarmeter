@@ -8,8 +8,8 @@
    "basis": "previous_kst_date",
    "comparisonAsOf": "2026-12-14T14:49:59.746837Z",
    "comparisonDateKst": "2026-12-14",
-   "currentScore": 56,
-   "delta": 0,
+   "currentScore": 55,
+   "delta": -1,
    "previousScore": 56
   },
   "reason": null,
@@ -18,8 +18,8 @@
    "basis": "previous_kst_date",
    "comparisonAsOf": "2026-12-14T14:49:59.746837Z",
    "comparisonDateKst": "2026-12-14",
-   "currentScore": 43,
-   "delta": -12,
+   "currentScore": 38,
+   "delta": -17,
    "previousScore": 55
   }
  },
@@ -115,22 +115,22 @@
    "usSettled": true
   },
   {
-   "asOf": "2026-12-14T20:31:38.447075Z",
+   "asOf": "2026-12-14T21:16:34.184027Z",
    "dateKst": "2026-12-15",
    "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-14T20:31:38.447075Z",
+   "krAsOf": "2026-12-14T21:16:34.184027Z",
    "krLabel": "중립 · 관망",
-   "krScore": 56,
+   "krScore": 55,
    "krSettled": true,
    "sessionType": "pre_market",
    "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-14T14:16:46.774279Z",
-   "usLabel": "중립 · 관망",
-   "usScore": 55,
+   "usAsOf": "2026-12-14T21:16:34.184027Z",
+   "usLabel": "냉각 · 리스크 높음",
+   "usScore": 38,
    "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-14T20:31:38.447075Z",
+ "updatedAt": "2026-12-14T21:16:34.184027Z",
  "version": "temperature-history-v1"
 }
