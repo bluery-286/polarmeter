@@ -1,6 +1,6 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-15T15:16:50Z",
+ "generatedAt": "2026-12-15T21:16:29Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-15",
@@ -98,65 +98,44 @@
    "target": "2026-12-16"
   },
   "us": {
-   "basisSession": "2026-12-14",
-   "close": {
-    "basis": "sp_futures_since_us_close",
-    "call": "up",
-    "futuresPct": 0.48,
-    "hitPct": 70.3,
-    "lean": "up",
-    "sampleDays": 598,
-    "tier": "lean"
-   },
+   "basisSession": "2026-12-15",
+   "close": null,
    "days": [
     {
      "closed": false,
-     "conePct": 2.4,
-     "date": "2026-12-15",
-     "rangePct": 1.9,
+     "conePct": 2.55,
+     "date": "2026-12-16",
+     "rangePct": 2.02,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 1.27,
       "over2Pct": 16.6
      },
      "swingStage": 4,
-     "weekday": 1
+     "weekday": 2
     },
     {
      "closed": false,
-     "conePct": 3.3,
-     "date": "2026-12-16",
-     "rangePct": 1.78,
+     "conePct": 3.51,
+     "date": "2026-12-17",
+     "rangePct": 1.9,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.25,
       "over2Pct": 16.4
      },
      "swingStage": 4,
-     "weekday": 2
-    },
-    {
-     "closed": false,
-     "conePct": 3.99,
-     "date": "2026-12-17",
-     "rangePct": 1.77,
-     "sessionsAhead": 2,
-     "stageRecord": {
-      "meanAbsPct": 1.25,
-      "over2Pct": 16.8
-     },
-     "swingStage": 4,
      "weekday": 3
     },
     {
      "closed": false,
-     "conePct": 4.53,
+     "conePct": 4.23,
      "date": "2026-12-18",
-     "rangePct": 1.71,
-     "sessionsAhead": 3,
+     "rangePct": 1.87,
+     "sessionsAhead": 2,
      "stageRecord": {
-      "meanAbsPct": 1.21,
-      "over2Pct": 16.3
+      "meanAbsPct": 1.25,
+      "over2Pct": 16.8
      },
      "swingStage": 4,
      "weekday": 4
@@ -175,22 +154,35 @@
     },
     {
      "closed": false,
-     "conePct": 5.0,
+     "conePct": 4.81,
      "date": "2026-12-21",
-     "rangePct": 1.67,
+     "rangePct": 1.81,
+     "sessionsAhead": 3,
+     "stageRecord": {
+      "meanAbsPct": 1.21,
+      "over2Pct": 16.3
+     },
+     "swingStage": 4,
+     "weekday": 0
+    },
+    {
+     "closed": false,
+     "conePct": 5.31,
+     "date": "2026-12-22",
+     "rangePct": 1.78,
      "sessionsAhead": 4,
      "stageRecord": {
       "meanAbsPct": 1.18,
       "over2Pct": 15.2
      },
      "swingStage": 4,
-     "weekday": 0
+     "weekday": 1
     }
    ],
-   "issuedAt": "2026-12-15T12:19:00Z",
+   "issuedAt": "2026-12-15T21:16:29Z",
    "open": null,
-   "slot": "2110",
-   "target": "2026-12-15"
+   "slot": "close",
+   "target": "2026-12-16"
   }
  },
  "modelVersion": "week-outlook-v1",
@@ -305,10 +297,10 @@
    "usualPct": 2.93
   },
   "us": {
-   "recentPct": 0.97,
-   "state": "calmer",
-   "through": "2026-12-14",
-   "usualPct": 1.24
+   "recentPct": 1.13,
+   "state": "same",
+   "through": "2026-12-15",
+   "usualPct": 1.15
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
@@ -323,11 +315,11 @@
     "2026-12-22": 4
    },
    "us": {
-    "2026-12-15": 4,
     "2026-12-16": 4,
     "2026-12-17": 4,
     "2026-12-18": 4,
-    "2026-12-21": 4
+    "2026-12-21": 4,
+    "2026-12-22": 4
    }
   },
   "revisions": [
@@ -1803,6 +1795,21 @@
      }
     ],
     "market": "kr",
+    "target": "2026-12-16"
+   },
+   {
+    "actual": null,
+    "issues": [
+     {
+      "at": "2026-12-15T21:16:29Z",
+      "close": null,
+      "open": null,
+      "rangePct": 2.02,
+      "slot": "close",
+      "stage": 4
+     }
+    ],
+    "market": "us",
     "target": "2026-12-16"
    }
   ],
