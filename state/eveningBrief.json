@@ -1,10 +1,6 @@
 {
  "current": {
-  "actual": {
-   "afterOpenPct": -1.37,
-   "closePct": -1.15,
-   "source": "yahoo_gspc"
-  },
+  "actual": null,
   "call": null,
   "copy": {
    "events": [],
@@ -21,17 +17,17 @@
   "issuedAt": null,
   "origin": "live",
   "outcome": null,
-  "prevSession": "2026-12-11",
+  "prevSession": "2026-12-14",
   "restReason": "futures_roll",
   "state": "rest",
   "stats": null,
-  "targetSession": "2026-12-14"
+  "targetSession": "2026-12-15"
  },
  "disclaimer": {
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-14T21:16:36Z",
+ "generatedAt": "2026-12-15T12:19:00Z",
  "ledger": [
   {
    "actual": {
@@ -1092,11 +1088,24 @@
    "state": "rest",
    "stats": null,
    "targetSession": "2026-12-14"
+  },
+  {
+   "actual": null,
+   "call": null,
+   "inputs": null,
+   "issuedAt": null,
+   "origin": "live",
+   "outcome": null,
+   "prevSession": "2026-12-14",
+   "restReason": "futures_roll",
+   "state": "rest",
+   "stats": null,
+   "targetSession": "2026-12-15"
   }
  ],
  "modelVersion": "us-start-hold-v1",
- "nextIssueAt": "2026-12-15T12:00:00Z",
- "phase": "scored",
+ "nextIssueAt": "2026-12-16T12:00:00Z",
+ "phase": "evening",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
