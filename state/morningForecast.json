@@ -1,6 +1,11 @@
 {
  "current": {
-  "actual": null,
+  "actual": {
+   "closePct": null,
+   "intradayPct": null,
+   "openPct": -2.53,
+   "source": "naver_index_price"
+  },
   "analog": {
    "bucket": "open_le_-1.0",
    "closeSame": 33,
@@ -49,6 +54,10 @@
     "en": "7 of 10 opens fell inside in the last year",
     "ko": "최근 1년 10번 중 7번은 이 범위 안"
    },
+   "openResult": {
+    "en": "Open −2.5%: call was right",
+    "ko": "시가 −2.5%, 예보 맞힘"
+   },
    "openStat": {
     "en": "around −2.5%",
     "ko": "−2.5% 안팎"
@@ -90,8 +99,12 @@
    "strength": "strong",
    "topDriver": "ewyExcessPct"
   },
-  "result": null,
-  "state": "issued",
+  "result": {
+   "closeHit": null,
+   "openHit": true,
+   "openInBand": true
+  },
+  "state": "open_scored",
   "targetSession": "2026-12-16",
   "usSessions": [
    "2026-12-15"
@@ -101,7 +114,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-15T22:16:30Z",
+ "generatedAt": "2026-12-16T00:15:57Z",
  "ledger": [
   {
    "actual": {
@@ -2067,7 +2080,12 @@
    ]
   },
   {
-   "actual": null,
+   "actual": {
+    "closePct": null,
+    "intradayPct": null,
+    "openPct": -2.53,
+    "source": "naver_index_price"
+   },
    "analog": {
     "bucket": "open_le_-1.0",
     "closeSame": 33,
@@ -2093,8 +2111,12 @@
     "strength": "strong",
     "topDriver": "ewyExcessPct"
    },
-   "result": null,
-   "state": "issued",
+   "result": {
+    "closeHit": null,
+    "openHit": true,
+    "openInBand": true
+   },
+   "state": "open_scored",
    "targetSession": "2026-12-16",
    "usSessions": [
     "2026-12-15"
@@ -2103,7 +2125,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-16T21:45:00Z",
- "phase": "pre_open",
+ "phase": "kr_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
@@ -2116,15 +2138,15 @@
   },
   "bySize": {
    "bigAbsPct": 1.0,
-   "bigCalls": 17,
-   "bigDays": 19,
-   "bigHits": 16,
+   "bigCalls": 18,
+   "bigDays": 20,
+   "bigHits": 17,
    "misses": 4,
    "smallAbsPct": 0.5,
    "smallMisses": 3
   },
   "live": {
-   "calls": 23,
+   "calls": 24,
    "carried": {
     "bigCalls": 0,
     "bigDays": 0,
@@ -2135,16 +2157,15 @@
     "since": null,
     "smallMisses": 0
    },
-   "openHits": 19,
+   "openHits": 20,
    "since": "2026-11-09"
   },
   "recent": {
    "calls": 17,
-   "closeCalls": 17,
-   "closeHits": 14,
+   "closeCalls": 16,
+   "closeHits": 13,
    "liveSessions": 20,
    "marks": [
-    "hit",
     "none",
     "hit",
     "hit",
@@ -2160,6 +2181,7 @@
     "miss",
     "hit",
     "none",
+    "hit",
     "hit",
     "hit",
     "hit",
@@ -2177,7 +2199,6 @@
   "recentLive": {
    "calls": 17,
    "marks": [
-    "hit",
     "none",
     "hit",
     "hit",
@@ -2193,6 +2214,7 @@
     "miss",
     "hit",
     "none",
+    "hit",
     "hit",
     "hit",
     "hit",
