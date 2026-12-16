@@ -1,6 +1,6 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-16T12:15:31Z",
+ "generatedAt": "2026-12-16T13:31:50Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-16",
@@ -99,11 +99,19 @@
   },
   "us": {
    "basisSession": "2026-12-15",
-   "close": null,
+   "close": {
+    "basis": "sp_futures_since_us_close",
+    "call": "up",
+    "futuresPct": 0.69,
+    "hitPct": 80.8,
+    "lean": "up",
+    "sampleDays": 598,
+    "tier": "clear"
+   },
    "days": [
     {
      "closed": false,
-     "conePct": 2.55,
+     "conePct": 2.56,
      "date": "2026-12-16",
      "rangePct": 2.02,
      "sessionsAhead": 0,
@@ -116,7 +124,7 @@
     },
     {
      "closed": false,
-     "conePct": 3.51,
+     "conePct": 3.52,
      "date": "2026-12-17",
      "rangePct": 1.9,
      "sessionsAhead": 1,
@@ -129,7 +137,7 @@
     },
     {
      "closed": false,
-     "conePct": 4.23,
+     "conePct": 4.24,
      "date": "2026-12-18",
      "rangePct": 1.87,
      "sessionsAhead": 2,
@@ -154,7 +162,7 @@
     },
     {
      "closed": false,
-     "conePct": 4.81,
+     "conePct": 4.82,
      "date": "2026-12-21",
      "rangePct": 1.81,
      "sessionsAhead": 3,
@@ -167,7 +175,7 @@
     },
     {
      "closed": false,
-     "conePct": 5.31,
+     "conePct": 5.32,
      "date": "2026-12-22",
      "rangePct": 1.78,
      "sessionsAhead": 4,
@@ -179,9 +187,9 @@
      "weekday": 1
     }
    ],
-   "issuedAt": "2026-12-15T21:16:29Z",
+   "issuedAt": "2026-12-16T13:31:50Z",
    "open": null,
-   "slot": "close",
+   "slot": "2110",
    "target": "2026-12-16"
   }
  },
@@ -297,14 +305,14 @@
    "usualPct": 2.86
   },
   "us": {
-   "recentPct": 0.97,
-   "state": "calmer",
+   "recentPct": 1.13,
+   "state": "same",
    "through": "2026-12-15",
-   "usualPct": 1.24
+   "usualPct": 1.15
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
- "status": "partial",
+ "status": "ready",
  "track": {
   "dayLog": {
    "kr": {
@@ -1845,6 +1853,14 @@
       "rangePct": 2.02,
       "slot": "close",
       "stage": 4
+     },
+     {
+      "at": "2026-12-16T13:31:50Z",
+      "close": "up:clear",
+      "open": null,
+      "rangePct": 2.02,
+      "slot": "2110",
+      "stage": 4
      }
     ],
     "market": "us",
@@ -1940,7 +1956,5 @@
    }
   }
  },
- "waiting": {
-  "us": "us_basis_bar_missing"
- }
+ "waiting": null
 }
