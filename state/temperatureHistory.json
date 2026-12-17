@@ -18,8 +18,8 @@
    "basis": "previous_kst_date",
    "comparisonAsOf": "2026-12-16T14:48:57.354009Z",
    "comparisonDateKst": "2026-12-16",
-   "currentScore": 61,
-   "delta": 15,
+   "currentScore": 62,
+   "delta": 16,
    "previousScore": 46
   }
  },
@@ -115,22 +115,22 @@
    "usSettled": true
   },
   {
-   "asOf": "2026-12-17T09:18:51.676232Z",
+   "asOf": "2026-12-17T10:16:45.607198Z",
    "dateKst": "2026-12-17",
    "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-17T09:18:51.676232Z",
+   "krAsOf": "2026-12-17T10:16:45.607198Z",
    "krLabel": "중립 · 관망",
    "krScore": 59,
    "krSettled": true,
    "sessionType": "after_market",
    "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-17T09:18:51.676232Z",
+   "usAsOf": "2026-12-17T10:16:45.607198Z",
    "usLabel": "온기 · 긍정 우위",
-   "usScore": 61,
+   "usScore": 62,
    "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-17T09:18:51.676232Z",
+ "updatedAt": "2026-12-17T10:16:45.607198Z",
  "version": "temperature-history-v1"
 }
