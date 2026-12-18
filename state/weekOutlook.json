@@ -1,14 +1,14 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-18T12:17:01Z",
+ "generatedAt": "2026-12-18T15:16:51Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-18",
    "close": {
     "basis": "sp_futures_since_kr_close",
     "call": "up",
-    "futuresPct": 0.4,
-    "hitPct": 60.7,
+    "futuresPct": 0.74,
+    "hitPct": 75.3,
     "lean": "up",
     "sampleDays": 443,
     "tier": "clear"
@@ -16,9 +16,9 @@
    "days": [
     {
      "closed": false,
-     "conePct": 7.36,
+     "conePct": 6.32,
      "date": "2026-12-21",
-     "rangePct": 4.3,
+     "rangePct": 3.69,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 1.77,
@@ -29,9 +29,9 @@
     },
     {
      "closed": false,
-     "conePct": 10.63,
+     "conePct": 9.22,
      "date": "2026-12-22",
-     "rangePct": 4.47,
+     "rangePct": 3.92,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.76,
@@ -42,9 +42,9 @@
     },
     {
      "closed": false,
-     "conePct": 12.95,
+     "conePct": 11.46,
      "date": "2026-12-23",
-     "rangePct": 4.32,
+     "rangePct": 3.97,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
@@ -55,9 +55,9 @@
     },
     {
      "closed": false,
-     "conePct": 15.04,
+     "conePct": 13.45,
      "date": "2026-12-24",
-     "rangePct": 4.46,
+     "rangePct": 4.11,
      "sessionsAhead": 3,
      "stageRecord": {
       "meanAbsPct": 1.72,
@@ -85,9 +85,9 @@
      "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-18T12:17:01Z",
+   "issuedAt": "2026-12-18T15:16:51Z",
    "open": null,
-   "slot": "2110",
+   "slot": "0010",
    "target": "2026-12-21"
   },
   "us": {
@@ -2086,6 +2086,14 @@
       "open": null,
       "rangePct": 4.3,
       "slot": "2110",
+      "stage": 4
+     },
+     {
+      "at": "2026-12-18T15:16:51Z",
+      "close": "up:clear",
+      "open": null,
+      "rangePct": 3.69,
+      "slot": "0010",
       "stage": 4
      }
     ],
