@@ -1,8 +1,8 @@
 {
  "current": {
   "actual": {
-   "closePct": null,
-   "intradayPct": null,
+   "closePct": -0.06,
+   "intradayPct": 0.1,
    "openPct": -0.16,
    "source": "naver_index_price"
   },
@@ -66,10 +66,73 @@
     "en": "About 9 in 10 of the days with an overnight signal this positive opened higher (57 days since Dec 2023).",
     "ko": "밤사이 신호가 이만큼 좋았던 날은 열에 아홉쯤 상승 출발했어요. (57일, 2023년 12월부터)"
    },
+   "resultBadge": {
+    "en": "Missed",
+    "ko": "빗나감",
+    "tone": "minus"
+   },
+   "resultHeadline": {
+    "en": "Today's call was wrong",
+    "ko": "오늘 예보는 빗나갔어요"
+   },
+   "resultRows": [
+    {
+     "actual": {
+      "en": "−0.2%",
+      "ko": "−0.2%"
+     },
+     "forecast": {
+      "en": "Higher",
+      "ko": "상승"
+     },
+     "hit": false,
+     "key": "open",
+     "label": {
+      "en": "Open direction",
+      "ko": "시가 방향"
+     }
+    },
+    {
+     "actual": {
+      "en": "−0.2%",
+      "ko": "−0.2%"
+     },
+     "forecast": {
+      "en": "around +2%",
+      "ko": "+2% 안팎"
+     },
+     "hit": false,
+     "key": "open_size",
+     "label": {
+      "en": "Open size",
+      "ko": "시가 크기"
+     }
+    },
+    {
+     "actual": {
+      "en": "−0.1%",
+      "ko": "−0.1%"
+     },
+     "forecast": {
+      "en": "Not forecast",
+      "ko": "예보 안 함"
+     },
+     "hit": null,
+     "key": "close",
+     "label": {
+      "en": "Close direction",
+      "ko": "종가 방향"
+     }
+    }
+   ],
+   "resultTitle": {
+    "en": "Forecast result",
+    "ko": "오늘 예보 결과"
+   },
    "say": {
-    "en": "After a sharp gap up the index rose further 52% of the time. I do not call direction once the market opens.",
-    "id": "H2",
-    "ko": "급등 출발 뒤 더 오른 날은 과거 52%, 반반이에요. 장이 열린 뒤 방향은 예보하지 않아요."
+    "en": "I was wrong today. The market opened −0.2%, against the overnight signal. The miss stays in the record.",
+    "id": "H6",
+    "ko": "오늘은 틀렸어요. 밤사이 신호와 반대로 시가 −0.2%로 시작했어요. 성적표에 그대로 남겨요."
    },
    "title": {
     "en": "Korea looks set to open sharply higher",
@@ -100,11 +163,11 @@
    "topDriver": "soxxPct"
   },
   "result": {
-   "closeHit": null,
+   "closeHit": false,
    "openHit": false,
    "openInBand": false
   },
-  "state": "open_scored",
+  "state": "closed_scored",
   "targetSession": "2026-12-18",
   "usSessions": [
    "2026-12-17"
@@ -114,7 +177,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-18T00:16:04Z",
+ "generatedAt": "2026-12-18T07:03:08Z",
  "ledger": [
   {
    "actual": {
@@ -2167,8 +2230,8 @@
   },
   {
    "actual": {
-    "closePct": null,
-    "intradayPct": null,
+    "closePct": -0.06,
+    "intradayPct": 0.1,
     "openPct": -0.16,
     "source": "naver_index_price"
    },
@@ -2198,11 +2261,11 @@
     "topDriver": "soxxPct"
    },
    "result": {
-    "closeHit": null,
+    "closeHit": false,
     "openHit": false,
     "openInBand": false
    },
-   "state": "open_scored",
+   "state": "closed_scored",
    "targetSession": "2026-12-18",
    "usSessions": [
     "2026-12-17"
@@ -2211,7 +2274,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-18T21:45:00Z",
- "phase": "kr_open",
+ "phase": "kr_closed",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
@@ -2248,7 +2311,7 @@
   },
   "recent": {
    "calls": 18,
-   "closeCalls": 17,
+   "closeCalls": 18,
    "closeHits": 13,
    "liveSessions": 20,
    "marks": [
