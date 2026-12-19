@@ -49,7 +49,14 @@ concurrency:
 
 jobs:
   official_links:
-    if: github.event_name == 'workflow_dispatch' && inputs.links_only && github.ref == 'refs/heads/main'
+    needs: build
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.links_only) ||
+       (github.event_name == 'schedule' &&
+        (github.event.schedule == '7 * * * 1-5' || github.event.schedule == '17 * * * 0,6')))
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    timeout-minutes: 8
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +71,12 @@ jobs:
           import json, sys
           from verified_releases import collect
           from display_statistics import statistics
-          links = collect()
+          audit = {}
+          links = collect(audit=audit)
+          for key in ('MODS','MOTIR'):
+              info = audit[key]
+              print('official-outcome', key, links['supplement'][key]['status'],
+                    *(info.get(k, 0) for k in ('attempts','detailFailed','detailMismatch','shown')))
           stats = statistics()
           if (set(links) != {'schema','markets','supplement'} or links['schema'] != 'official-news-links-v3'
                   or set(links['markets']) != {'KR','US'} or set(links['supplement']) != {'EIA','MODS','MOTIR'}
