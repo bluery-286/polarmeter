@@ -7,6 +7,10 @@ on:
         description: 'Publish official links and BIS only, preserving the current market tree'
         type: boolean
         default: false
+      regular_slot:
+        description: 'Missed hourly baseline in UTC. Leave blank for a normal market run.'
+        type: string
+        default: ''
   schedule:
     # Weekdays: hourly baseline for a market temperature briefing app. Critical
     # market confirmation crons below still force builds around open/close.
@@ -52,10 +56,12 @@ jobs:
     needs: build
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.links_only) ||
+      ((github.event_name == 'workflow_dispatch' && inputs.links_only && inputs.regular_slot == '') ||
+       (github.event_name == 'workflow_dispatch' && !inputs.links_only && inputs.regular_slot != '' &&
+        needs.build.result == 'success' && needs.build.outputs.proof != '' && github.run_attempt == '1') ||
        (github.event_name == 'schedule' &&
         (github.event.schedule == '7 * * * 1-5' || github.event.schedule == '17 * * * 0,6')))
-    continue-on-error: ${{ github.event_name == 'schedule' }}
+    continue-on-error: ${{ github.event_name == 'schedule' || !inputs.links_only }}
     timeout-minutes: 8
     runs-on: ubuntu-latest
     steps:
@@ -65,6 +71,9 @@ jobs:
           python-version: '3.12'
       - name: Prepare official links, five BIS series, CPI calculation and nominal Treasury CMT
         env:
+          LINKS_ONLY: ${{ inputs.links_only && 'yes' || 'no' }}
+          REGULAR_SLOT: ${{ inputs.regular_slot }}
+          LINKS_PROOF: ${{ needs.build.outputs.proof }}
           LINKS_CRON: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
@@ -73,6 +82,10 @@ jobs:
           import json, sys
           from verified_releases import collect
           from display_statistics import statistics
+          import os
+          from datetime import datetime, timezone
+          from links_slot import begin, preserve
+          prior = begin(datetime.now(timezone.utc))
           audit = {}
           links = collect(audit=audit)
           for key in ('MODS','MOTIR'):
@@ -90,21 +103,28 @@ jobs:
           links['statistics'] = stats
           from bls_daily import for_job
           links['blsCalculatedCpi'] = for_job(links)
-          import os
-          if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
+          if prior is not None:
               from official_cards import treasury_display
               links['treasuryCmt'] = treasury_display()
+          preserve(prior, links)
           with open(sys.argv[1], 'x', encoding='utf-8') as f:
               json.dump(links, f, ensure_ascii=False, allow_nan=False)
           PYTHON
+          test -f "$RUNNER_TEMP/links/official-links.json" || exit 0
           python3 tools/polarmeter_security_contract.py --public-dir "$RUNNER_TEMP/links"
           sha256sum "$RUNNER_TEMP/links/official-links.json" > "$RUNNER_TEMP/official-links.sha256"
+          echo 'ready=yes' >> "$GITHUB_OUTPUT"
+        id: prepared
       - name: Advance only official-links.json from the existing Pages tip
+        if: steps.prepared.outputs.ready == 'yes'
         run: |
           set -euo pipefail
           sha256sum --check "$RUNNER_TEMP/official-links.sha256"
           git fetch --no-tags --depth=1 origin refs/heads/gh-pages
           previous=$(git rev-parse FETCH_HEAD)
+          if test -f "$RUNNER_TEMP/links-base"; then
+            test "$(cat "$RUNNER_TEMP/links-base")" = "$previous"
+          fi
           if test -f "$RUNNER_TEMP/bls-source-tip"; then
             test "$(cat "$RUNNER_TEMP/bls-source-tip")" = "$previous"
           fi
@@ -125,6 +145,8 @@ jobs:
           echo "Links revision=$commit"
           git push origin "$commit:refs/heads/gh-pages"
   build:
+    outputs:
+      proof: ${{ steps.published.outputs.proof }}
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.links_only)
     runs-on: ubuntu-latest
     steps:
@@ -375,6 +397,7 @@ jobs:
           done
           echo "::warning::data-history push failed after retries; this snapshot's rows were not recorded"
       - name: Verify public cache publish without retry noise
+        id: published
         if: steps.cache_guard.outputs.should_build == 'true'
         env:
           PUBLIC_SNAPSHOT_URL: https://polarmeter.polarbearworks.com/market-snapshot-latest.json
@@ -465,6 +488,12 @@ jobs:
 
           ok, last_seen = wait_for_public(0)
           if ok:
+              if last_seen == expected and os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
+                  try:
+                      with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+                          print('proof=' + expected_sha256, file=out)
+                  except OSError:
+                      print('::warning::No links recovery proof')
               print(f'public cache publish verified or superseded: expectedGeneratedAt={expected}', flush=True)
               sys.exit(0)
 
