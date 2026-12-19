@@ -5,6 +5,7 @@ from html import unescape
 from http.client import HTTPException
 import re
 import unicodedata
+from urllib.error import URLError
 from urllib.request import Request, build_opener
 from xml.etree import ElementTree as ET
 
@@ -34,7 +35,7 @@ DROP = re.compile(r'정정|재배포|재게시|행사|채용|안내|설명자료
 ERRORS = (OSError, HTTPException, ValueError, TypeError, OverflowError, ET.ParseError, IndexError)
 def download(url):
     # Compare only endpoints already allowed by the feed and detail checks.
-    from urllib.error import HTTPError, URLError
+    from urllib.error import HTTPError
     import ssl
     source, stage = 'other', 'source'
     for key in ('MODS','MOTIR'):
@@ -47,7 +48,7 @@ def download(url):
             print('official-fetch', source, stage, reason, flush=True)
     req = Request(url, data=b'' if url == EXTRA['MOTIR'][0] else None)
     try:
-        with build_opener(v3._NoRedirect()).open(req, timeout=6 if source == 'other' else 15) as res:
+        with build_opener(v3._NoRedirect()).open(req, timeout=25 if stage == 'feed' else 15 if stage == 'detail' else 6) as res:
             if res.status != 200 or res.geturl() != url:
                 note('non-direct')
                 raise ValueError('non-direct response')
@@ -215,17 +216,64 @@ def evaluate_feed(src, snap, now, fetch, permitted=None, audit_overflow=False):
     stats['shown']=len(rows)
     return rows,dict(stats)
 
+def retain_on_timeout(prior, links, audit, now):
+    """Carry only a verified Pages batch. Never represent this as a fresh verification."""
+    retained = set()
+    for src in ('MODS', 'MOTIR'):
+        batch = links['supplement'][src]
+        if batch != {'status':'failed', 'items':[]} or audit.get(src, {}).get('feedTimeout') is not True:
+            continue
+        old = prior['supplement'][src]
+        if old.get('status') == 'failed' and old.get('items') == []:
+            old = old.get('previous', {})
+        if not isinstance(old, dict) or old.get('status') != 'verified':
+            continue
+        try:
+            stamp = old['collectedAt']
+            if not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)', stamp):
+                continue
+            collected = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
+            rows = old['items']
+            if collected > now or not isinstance(rows, list) or not 1 <= len(rows) <= 3:
+                continue
+            keep, ids, seen = [], set(), set()
+            for row in rows:
+                if not isinstance(row, dict) or set(row) != {'url','topic','releaseDate'}:
+                    raise ValueError('bad fields')
+                tag, date, url = row['topic'], row['releaseDate'], row['url']
+                match = re.fullmatch(EXTRA[src][1], url)
+                start = kr_day_start(datetime.strptime(date, '%Y-%m-%d'))
+                if (not match or match[1] in ids or (date, tag) in seen or tag not in dict(TOPICS[src])
+                        or start.astimezone(v3.ZONES['KR']).date().isoformat() != date
+                        or start > collected or collected - start > v3.WINDOW):
+                    raise ValueError('bad cached release')
+                ids.add(match[1])
+                seen.add((date, tag))
+                if now - start <= v3.WINDOW:
+                    keep.append(dict(url=url, topic=tag, releaseDate=date))
+        except (ValueError, TypeError, OverflowError, KeyError):
+            continue
+        if keep:
+            batch['previous'] = dict(status='verified', collectedAt=stamp, items=keep)
+        retained.add(src)  # expired rows were deliberately dropped
+    return retained
+
+
 def collect(fetch=download, clock=lambda:datetime.now(UTC), audit=None, *, audit_overflow=False):
     if audit is None:
         audit={}
     snapshots={}
+    timed_out=set()
     for src,url in [(s[0],s[2]) for s in v3.FEEDS if s[0] in v3.PUBLIC]+[(k,v[0]) for k,v in EXTRA.items()]:
         try:
             xml=fetch(url)
             if '<!DOCTYPE' in xml.upper():
                 raise ValueError('invalid XML')
             snapshots[src]=v3.Snapshot(xml,clock())
-        except ERRORS:
+        except ERRORS as exc:
+            cause = exc.reason if isinstance(exc, URLError) else exc
+            if src in ('MODS', 'MOTIR') and isinstance(cause, TimeoutError):
+                timed_out.add(src)
             snapshots[src]=None
     now=v3.utc(clock())
     # Reuse the two original feeds. A read failure must never trigger another request.
@@ -244,6 +292,8 @@ def collect(fetch=download, clock=lambda:datetime.now(UTC), audit=None, *, audit
             reason = 'failed' if snap is None else target[name]['status']
             target[name]={'status':reason,'items':[]}
             audit[src]={'status':reason}
+            if src in timed_out:
+                audit[src]['feedTimeout']=True
             continue
         try:
             permitted={(r['url'],r['publishedAt']) for r in target[name]['items']} if core else None
