@@ -63,7 +63,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
-      - name: Prepare official links, five BIS series and separate CPI calculation
+      - name: Prepare official links, five BIS series, CPI calculation and nominal Treasury CMT
         env:
           LINKS_CRON: ${{ github.event.schedule }}
         run: |
@@ -90,6 +90,10 @@ jobs:
           links['statistics'] = stats
           from bls_daily import for_job
           links['blsCalculatedCpi'] = for_job(links)
+          import os
+          if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
+              from official_cards import treasury_display
+              links['treasuryCmt'] = treasury_display()
           with open(sys.argv[1], 'x', encoding='utf-8') as f:
               json.dump(links, f, ensure_ascii=False, allow_nan=False)
           PYTHON

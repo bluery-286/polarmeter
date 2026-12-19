@@ -18,14 +18,30 @@ NS = {'a': 'http://www.w3.org/2005/Atom',
       'd': 'http://schemas.microsoft.com/ado/2007/08/dataservices'}
 
 
-def treasury_rows(text, expected_year):
+def treasury_rows(text, expected_year, *, display=False):
     root = ElementTree.fromstring(text)
+    if display and (root.tag != '{'+NS['a']+'}feed'
+                    or any(len(entry.findall('a:content/m:properties', NS)) != 1
+                           for entry in root.findall('a:entry', NS))):
+        raise ValueError('unexpected Treasury feed')
     rows = {}
     for item in root.findall('a:entry/a:content/m:properties', NS):
-        day = date.fromisoformat(item.findtext('d:NEW_DATE', namespaces=NS)[:10])
+        stamp = item.findtext('d:NEW_DATE', namespaces=NS)
+        if display and (not re.fullmatch(r'\d{4}-\d\d-\d\d(?:T00:00:00(?:\.0+)?Z?)?', stamp or '')
+                        or any(len(item.findall('d:'+k, NS)) > 1 for k in ('NEW_DATE','BC_2YEAR','BC_10YEAR'))):
+            raise ValueError('ambiguous Treasury row')
+        day = date.fromisoformat(stamp[:10])
         if day.year != expected_year or day in rows:
             raise ValueError('unexpected or duplicate treasury observation')
         raw = [item.findtext('d:'+field, namespaces=NS) for field in ('BC_2YEAR','BC_10YEAR')]
+        if display:
+            for i, field in enumerate(('BC_2YEAR','BC_10YEAR')):
+                node = item.find('d:'+field, NS)
+                if node is not None and node.get('{'+NS['m']+'}null') in ('true', '1'):
+                    raw[i] = None
+        if display and any(x not in (None, '', 'N/A') and
+                           not re.fullmatch(r'[0-9]{1,2}(?:[.][0-9]{1,2}0*)?', x) for x in raw):
+            raise ValueError('unexpected Treasury rate')
         rates = tuple(float(x) if x not in (None, '', 'N/A') else None for x in raw)
         if any(x is not None and not isfinite(x) for x in rates):
             raise ValueError('non-finite treasury rate')
@@ -33,12 +49,21 @@ def treasury_rows(text, expected_year):
     return rows
 
 
-def rate_cards(now, read):
-    rows = treasury_rows(read(TREASURY+str(now.year)), now.year)
-    if now.month == 1 and sum(all(x is not None for x in v) for v in rows.values()) < 2:
-        rows.update(treasury_rows(read(TREASURY+str(now.year-1)), now.year-1))
+def rate_cards(now, read, *, latest_only=False):
+    rows = treasury_rows(read(TREASURY+str(now.year)), now.year, display=latest_only)
+    if now.month == 1 and (not rows if latest_only else
+                           sum(all(x is not None for x in v) for v in rows.values()) < 2):
+        rows.update(treasury_rows(read(TREASURY+str(now.year-1)), now.year-1, display=latest_only))
     if any(day > now for day in rows):
         raise ValueError('future observation')
+    if latest_only:
+        # Project one observation date even if either tenor is absent.
+        if not rows:
+            raise ValueError('no Treasury observations')
+        latest = max(rows)
+        if latest.weekday() >= 5:
+            raise ValueError('unexpected weekend observation')
+        rows = {latest: rows[latest]}
     cards = {}
     for key, label, unit, index in (('treasury_2y','미 국채 2년 CMT','%',0),
                                      ('treasury_10y','미 국채 10년 CMT','%',1),
@@ -46,13 +71,42 @@ def rate_cards(now, read):
         points = [(day, rates[index] if index < 2 else rates[1]-rates[0])
                   for day,rates in rows.items() if
                   (rates[index] is not None if index < 2 else all(x is not None for x in rates))]
+        if latest_only:
+            cards[key] = round(points[0][1], 2) if points else None
+            continue
         try:
             value = observations(points, now, 4)
         except ValueError:
             value = {'status':'unavailable','reason':'insufficient_observations'}
         cards[key] = dict(value, label=label, unit=unit, source='U.S. Treasury', policy=POLICY,
                           releaseTime='daily publication; exact timestamp not supplied')
+    if latest_only:
+        return latest, cards
     return cards
+
+
+def treasury_display(read=None, at=None):
+    """One date for both nominal CMT rates and the PolarMeter spread. Never export XML."""
+    missing = {'schema': 'treasury-cmt-v1', 'status': 'unavailable'}
+    try:
+        instant = at if at is not None else datetime.now(timezone.utc)
+        if instant.utcoffset() is None:
+            return missing
+        today = instant.astimezone(ZoneInfo('America/New_York')).date()
+        day, values = rate_cards(today, read or fetch, latest_only=True)
+        data = dict(schema='treasury-cmt-v1', source='U.S. Treasury', observed=day.isoformat(),
+                    checked=instant.astimezone(timezone.utc).isoformat(timespec='seconds'))
+        if (today-day).days > 4:
+            return dict(data, status='stale')
+        return dict(data, status='ok' if None not in values.values() else 'missing',
+                    twoYearPct=values['treasury_2y'], tenYearPct=values['treasury_10y'],
+                    spreadPp=values['treasury_10y_minus_2y'])
+    except HTTPError as exc:
+        exc.close()
+    except Exception:
+        # No fallback to a different source or to an older complete observation.
+        pass
+    return missing
 
 
 def fed_weekly(text, now):
