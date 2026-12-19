@@ -106,7 +106,7 @@ jobs:
           if prior is not None:
               from official_cards import treasury_display
               links['treasuryCmt'] = treasury_display()
-          preserve(prior, links)
+          preserve(prior, links, audit)
           with open(sys.argv[1], 'x', encoding='utf-8') as f:
               json.dump(links, f, ensure_ascii=False, allow_nan=False)
           PYTHON

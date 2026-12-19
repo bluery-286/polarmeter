@@ -51,14 +51,20 @@ def begin(now):
     return prior
 
 
-def preserve(prior, links):
-    if prior is None or os.environ['GITHUB_EVENT_NAME'] != 'workflow_dispatch':
+def preserve(prior, links, audit):
+    if prior is None:
+        return
+    from verified_releases import retain_on_timeout
+    kept = retain_on_timeout(prior, links, audit, datetime.now(timezone.utc))
+    if os.environ['GITHUB_EVENT_NAME'] != 'workflow_dispatch':
         return
     if (prior.get('blsCalculatedCpi', {}).get('status') == 'ok'
             and links['blsCalculatedCpi'] != prior['blsCalculatedCpi']):
         raise ValueError('CPI lost')
     for group in ('markets', 'supplement'):
         for k, old in prior[group].items():
+            if group == 'supplement' and k in kept:
+                continue
             if old['items'] and links[group][k]['status'] in ('failed', 'invalid', 'unconfirmed'):
                 raise ValueError('lost links')
     if (links['treasuryCmt']['status'] != 'ok'
