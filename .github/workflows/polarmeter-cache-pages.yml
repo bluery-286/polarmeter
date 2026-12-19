@@ -2,6 +2,11 @@ name: PolarMeter Cache Pages
 
 on:
   workflow_dispatch:
+    inputs:
+      links_only:
+        description: 'Publish official links and BIS only, preserving the current market tree'
+        type: boolean
+        default: false
   schedule:
     # Weekdays: hourly baseline for a market temperature briefing app. Critical
     # market confirmation crons below still force builds around open/close.
@@ -43,7 +48,61 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  official_links:
+    if: github.event_name == 'workflow_dispatch' && inputs.links_only && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Prepare only official links and five BIS series
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/links"
+          PYTHONPATH=tools python3 - "$RUNNER_TEMP/links/official-links.json" <<'PYTHON'
+          import json, sys
+          from verified_releases import collect
+          from display_statistics import statistics
+          links = collect()
+          stats = statistics()
+          if (set(links) != {'schema','markets','supplement'} or links['schema'] != 'official-news-links-v3'
+                  or set(links['markets']) != {'KR','US'} or set(links['supplement']) != {'EIA','MODS','MOTIR'}
+                  or not any(g['items'] for groups in (links['markets'], links['supplement']) for g in groups.values())
+                  or stats['schema'] != 'bis-display-v1' or 'ofr' in stats
+                  or set(stats['rows']) != {'bis_us_neer_broad','bis_kr_policy','bis_us_policy_mid','bis_kr_cpi_yoy','bis_us_cpi_yoy'}
+                  or not any(r['status'] == 'ok' for r in stats['rows'].values())):
+              raise ValueError('No usable links/BIS or unexpected scope. Retain existing Pages.')
+          links['statistics'] = stats
+          with open(sys.argv[1], 'x', encoding='utf-8') as f:
+              json.dump(links, f, ensure_ascii=False, allow_nan=False)
+          PYTHON
+          python3 tools/polarmeter_security_contract.py --public-dir "$RUNNER_TEMP/links"
+          sha256sum "$RUNNER_TEMP/links/official-links.json" > "$RUNNER_TEMP/official-links.sha256"
+      - name: Advance only official-links.json from the existing Pages tip
+        run: |
+          set -euo pipefail
+          sha256sum --check "$RUNNER_TEMP/official-links.sha256"
+          git fetch --no-tags --depth=1 origin refs/heads/gh-pages
+          previous=$(git rev-parse FETCH_HEAD)
+          echo "Pages baseline=$previous"
+          test "$(git cat-file -t "$previous:market-snapshot-latest.json")" = blob
+          test "$(git cat-file -t "$previous:market-snapshot-manifest.json")" = blob
+          test "$(git cat-file -t "$previous:health.json")" = blob
+          old=$(git ls-tree "$previous" -- official-links.json)
+          [[ -z "$old" || "$old" == '100644 blob '* ]] || exit 1
+          export GIT_INDEX_FILE="$RUNNER_TEMP/official-links.index"
+          git read-tree "$previous"
+          blob=$(git hash-object -w "$RUNNER_TEMP/links/official-links.json")
+          git update-index --add --cacheinfo "100644,$blob,official-links.json"
+          tree=$(git write-tree)
+          if [ "$tree" = "$(git rev-parse "$previous^{tree}")" ]; then exit 0; fi
+          test "$(git diff-tree --no-commit-id --name-only -r "$previous^{tree}" "$tree")" = official-links.json
+          commit=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -p "$previous" -m "Refresh official links only")
+          echo "Links revision=$commit"
+          git push origin "$commit:refs/heads/gh-pages"
   build:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.links_only)
     runs-on: ubuntu-latest
     steps:
       - name: Decide whether cache build is needed
@@ -211,6 +270,17 @@ jobs:
             --news-shortfall-retries 1 \
             --news-shortfall-retry-delay-seconds 45 \
             --news-shortfall-fallback-max-age-minutes 120
+          # The market-only job must retain the independently published file.
+          git fetch --no-tags --depth=1 origin refs/heads/gh-pages
+          previous=$(git rev-parse FETCH_HEAD)
+          echo "$previous" > "$RUNNER_TEMP/market-pages-base"
+          dst="$RUNNER_TEMP/polarmeter-site/official-links.json"
+          test ! -e "$dst" && test ! -L "$dst" || exit 1
+          entry=$(git ls-tree "$previous" -- official-links.json)
+          if [[ -n "$entry" ]]; then
+            [[ "$entry" == '100644 blob '* ]] || exit 1
+            git cat-file blob "$previous:official-links.json" > "$dst"
+          fi
           python3 tools/polarmeter_security_contract.py --public-dir "$RUNNER_TEMP/polarmeter-site"
           python3 tools/polarmeter_github_pages_smoke.py --prepared-site "$RUNNER_TEMP/polarmeter-site"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -250,7 +320,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "Update PolarMeter cache ${GITHUB_RUN_ID}"
-          git push --force origin HEAD:gh-pages
+          previous=$(cat "$RUNNER_TEMP/market-pages-base")
+          git diff --quiet "$previous" HEAD -- official-links.json
+          git fetch --no-tags --depth=1 origin refs/heads/gh-pages
+          test "$(git rev-parse FETCH_HEAD)" = "$previous"
+          git push --force-with-lease="refs/heads/gh-pages:$previous" origin HEAD:refs/heads/gh-pages
       - name: Push data history
         # Fast-forward only (never --force). On a rejected or failed push, fetch the branch again,
         # record this snapshot on top of it and retry, so a slot row is not lost when the next run
