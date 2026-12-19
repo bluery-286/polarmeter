@@ -332,7 +332,8 @@ def main() -> None:
     assert '--news-shortfall-fallback-max-age-minutes 120' in workflow
     assert '"$RUNNER_TEMP/polarmeter-site"' in workflow
     assert 'x-access-token:' not in workflow
-    assert 'git push --force origin HEAD:gh-pages' in workflow
+    assert workflow.count('git push --force-with-lease="refs/heads/gh-pages:$previous" origin HEAD:refs/heads/gh-pages') == 1
+    assert 'git push --force ' not in workflow
     print('PASS — worker failure is fatal and official macro release watch is scheduled')
 
 
