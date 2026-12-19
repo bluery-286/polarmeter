@@ -33,14 +33,40 @@ TOPICS = {
 DROP = re.compile(r'정정|재배포|재게시|행사|채용|안내|설명자료|시스템|서비스|방문|세미나|기념|\b(?:repost|republished|correction|corrected|webinar|workshop|roundup|recap|archive)\b',re.I)
 ERRORS = (OSError, HTTPException, ValueError, TypeError, OverflowError, ET.ParseError, IndexError)
 def download(url):
+    # Compare only endpoints already allowed by the feed and detail checks.
+    from urllib.error import HTTPError, URLError
+    import ssl
+    source, stage = 'other', 'source'
+    for key in ('MODS','MOTIR'):
+        feed, pattern = EXTRA[key]
+        if url == feed or re.fullmatch(pattern, url):
+            source, stage = key, 'feed' if url == feed else 'detail'
+            break
+    def note(reason):
+        if source != 'other':
+            print('official-fetch', source, stage, reason, flush=True)
     req = Request(url, data=b'' if url == EXTRA['MOTIR'][0] else None)
-    with build_opener(v3._NoRedirect()).open(req, timeout=6) as res:
-        if res.status != 200 or res.geturl() != url:
-            raise ValueError('non-direct response')
-        data = res.read(4_000_001)
-        if len(data) > 4_000_000:
-            raise ValueError('oversize')
-        return data.decode('utf-8-sig')
+    try:
+        with build_opener(v3._NoRedirect()).open(req, timeout=6 if source == 'other' else 15) as res:
+            if res.status != 200 or res.geturl() != url:
+                note('non-direct')
+                raise ValueError('non-direct response')
+            data = res.read(4_000_001)
+            if len(data) > 4_000_000:
+                note('oversize')
+                raise ValueError('oversize')
+            text = data.decode('utf-8-sig')
+    except HTTPError as exc:
+        exc.close()
+        note('http-' + str(exc.code))
+        raise
+    except (OSError, HTTPException, ValueError) as exc:
+        cause = exc.reason if isinstance(exc, URLError) else exc
+        note('tls' if isinstance(cause, ssl.SSLError) else 'timeout' if isinstance(cause, TimeoutError)
+             else 'decode' if isinstance(cause, UnicodeError) else 'io')
+        raise
+    note('ok')
+    return text
 
 def norm(txt):
     return re.sub(r'[\W_]+','', unicodedata.normalize('NFKC',unescape(txt)).casefold())
