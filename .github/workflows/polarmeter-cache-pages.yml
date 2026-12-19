@@ -63,7 +63,9 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
-      - name: Prepare only official links and five BIS series
+      - name: Prepare official links, five BIS series and separate CPI calculation
+        env:
+          LINKS_CRON: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/links"
@@ -86,6 +88,8 @@ jobs:
                   or not any(r['status'] == 'ok' for r in stats['rows'].values())):
               raise ValueError('No usable links/BIS or unexpected scope. Retain existing Pages.')
           links['statistics'] = stats
+          from bls_daily import for_job
+          links['blsCalculatedCpi'] = for_job(links)
           with open(sys.argv[1], 'x', encoding='utf-8') as f:
               json.dump(links, f, ensure_ascii=False, allow_nan=False)
           PYTHON
@@ -97,6 +101,9 @@ jobs:
           sha256sum --check "$RUNNER_TEMP/official-links.sha256"
           git fetch --no-tags --depth=1 origin refs/heads/gh-pages
           previous=$(git rev-parse FETCH_HEAD)
+          if test -f "$RUNNER_TEMP/bls-source-tip"; then
+            test "$(cat "$RUNNER_TEMP/bls-source-tip")" = "$previous"
+          fi
           echo "Pages baseline=$previous"
           test "$(git cat-file -t "$previous:market-snapshot-latest.json")" = blob
           test "$(git cat-file -t "$previous:market-snapshot-manifest.json")" = blob
