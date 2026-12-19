@@ -1,0 +1,67 @@
+"""Only a regular slot may absorb a verified, delayed market recovery."""
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+
+from bls_daily import git, head
+
+MIN = timedelta(minutes=1)
+
+
+def instant(value):
+    dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    if dt.utcoffset() is None:
+        raise ValueError('ambiguous clock')
+    return dt.astimezone(timezone.utc)
+
+
+def batches(doc):
+    for group in ('markets', 'supplement'):
+        yield from doc[group].values()
+
+
+def begin(now):
+    recovery = os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch'
+    if recovery and os.environ['LINKS_ONLY'] == 'yes':
+        return None
+    base = head('refs/heads/gh-pages')
+    prior = json.loads(git('cat-file', 'blob', base + ':official-links.json'))
+    if prior['schema'] != 'official-news-links-v3':
+        raise ValueError('unexpected baseline')
+    last = max(instant(g['collectedAt']) for g in batches(prior) if g['items'])
+    slot = now.replace(minute=7 if now.weekday() < 5 else 17, second=0, microsecond=0)
+    if now < slot:
+        prev = now - 60*MIN
+        slot = prev.replace(minute=7 if prev.weekday() < 5 else 17, second=0, microsecond=0)
+    if recovery:
+        if os.environ['REGULAR_SLOT'] != slot.strftime('%Y-%m-%dT%H:%M:00.000Z'):
+            raise SystemExit(0)
+        raw = git('cat-file', 'blob', base + ':market-snapshot-latest.json')
+        stamp = instant(json.loads(raw)['generatedAt'])
+        if (sha256(raw).hexdigest() != os.environ['LINKS_PROOF']
+                or not slot + 8*MIN <= stamp <= now <= slot + 50*MIN
+                or now - stamp > 15*MIN or now - last < 60*MIN
+                or slot.hour == 18):
+            raise SystemExit(0)
+    if last > now or (last >= slot and slot.hour != 18):
+        raise SystemExit(0)
+    Path(os.environ['RUNNER_TEMP'], 'links-base').write_text(base)
+    return prior
+
+
+def preserve(prior, links):
+    if prior is None or os.environ['GITHUB_EVENT_NAME'] != 'workflow_dispatch':
+        return
+    if (prior.get('blsCalculatedCpi', {}).get('status') == 'ok'
+            and links['blsCalculatedCpi'] != prior['blsCalculatedCpi']):
+        raise ValueError('CPI lost')
+    for group in ('markets', 'supplement'):
+        for k, old in prior[group].items():
+            if old['items'] and links[group][k]['status'] in ('failed', 'invalid', 'unconfirmed'):
+                raise ValueError('lost links')
+    if (links['treasuryCmt']['status'] != 'ok'
+            or any(old['status'] == 'ok' and links['statistics']['rows'][k]['status'] != 'ok'
+                   for k, old in prior['statistics']['rows'].items())):
+        raise ValueError('incomplete recovery')
