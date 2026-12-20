@@ -78,6 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/links"
+          PYTHONPATH=tools python3 tools/verified_releases_title_contract.py
           PYTHONPATH=tools python3 - "$RUNNER_TEMP/links/official-links.json" <<'PYTHON'
           import json, sys
           from verified_releases import collect
