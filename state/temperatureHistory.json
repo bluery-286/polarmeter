@@ -1,13 +1,13 @@
 {
  "anchorTimeKst": "00:00",
  "basis": "kst_calendar_day_latest_settled_market_session",
- "comparisonDateKst": "2026-12-19",
- "currentDateKst": "2026-12-20",
+ "comparisonDateKst": "2026-12-20",
+ "currentDateKst": "2026-12-21",
  "dailyDelta": {
   "kr": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-19T14:29:00.502943Z",
-   "comparisonDateKst": "2026-12-19",
+   "comparisonAsOf": "2026-12-20T14:26:00.347949Z",
+   "comparisonDateKst": "2026-12-20",
    "currentScore": 50,
    "delta": 0,
    "previousScore": 50
@@ -16,29 +16,14 @@
   "status": "ready",
   "us": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-19T14:29:00.502943Z",
-   "comparisonDateKst": "2026-12-19",
+   "comparisonAsOf": "2026-12-20T14:26:00.347949Z",
+   "comparisonDateKst": "2026-12-20",
    "currentScore": 58,
    "delta": 0,
    "previousScore": 58
   }
  },
  "items": [
-  {
-   "asOf": "2026-12-14T14:49:59.746837Z",
-   "dateKst": "2026-12-14",
-   "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-14T14:49:59.746837Z",
-   "krLabel": "중립 · 관망",
-   "krScore": 56,
-   "krSettled": true,
-   "sessionType": "after_market",
-   "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-14T14:16:46.774279Z",
-   "usLabel": "중립 · 관망",
-   "usScore": 55,
-   "usSettled": true
-  },
   {
    "asOf": "2026-12-15T14:59:56.827736Z",
    "dateKst": "2026-12-15",
@@ -128,9 +113,24 @@
    "usLabel": "중립 · 관망",
    "usScore": 58,
    "usSettled": true
+  },
+  {
+   "asOf": "2026-12-20T15:26:00.568204Z",
+   "dateKst": "2026-12-21",
+   "inputPolicyVersion": "last-close-session-v1",
+   "krAsOf": "2026-12-20T15:26:00.568204Z",
+   "krLabel": "중립 · 관망",
+   "krScore": 50,
+   "krSettled": true,
+   "sessionType": "pre_market",
+   "source": "score_core_v2_normal_freshness",
+   "usAsOf": "2026-12-20T15:26:00.568204Z",
+   "usLabel": "중립 · 관망",
+   "usScore": 58,
+   "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-20T14:26:00.347949Z",
+ "updatedAt": "2026-12-20T15:26:00.568204Z",
  "version": "temperature-history-v1"
 }
