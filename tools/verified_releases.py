@@ -29,7 +29,10 @@ TOPICS = {
               ('supply', r'자원안보.*공급망'), ('trade', r'월\s*수출입\s*동향'),
               ('steel', r'철강산업.*산업위기.*지정')],
     '한국은행': [('macro', r'금융통화위원회|금리|국제수지|환율|물가|통화정책|금융시장|금융안정|기업경영분석|경제전망|국내총생산|통화신용|가계신용|수출입물가')],
-    'BEA': [('macro', r'international transactions|domestic product|personal income|consumption expenditures|international trade|investment position|corporate profits')],
+    'BEA': [('growth', r'^GDP,|^Gross Domestic Product,'),
+            ('income', r'^Personal Income and Outlays,'),
+            ('trade', r'^U\.S\. International Trade in Goods and Services,'),
+            ('accounts', r'^U\.S\. International Transactions(?: and Investment Position)?[, ]')],
 }
 DROP = re.compile(r'정정|재배포|재게시|행사|채용|안내|설명자료|시스템|서비스|방문|세미나|기념|\b(?:repost|republished|correction|corrected|webinar|workshop|roundup|recap|archive)\b',re.I)
 ERRORS = (OSError, HTTPException, ValueError, TypeError, OverflowError, ET.ParseError, IndexError)
@@ -76,6 +79,25 @@ def topic(source, title):
     if len(norm(title)) < 5 or DROP.search(title):
         return None
     return next((k for k,p in TOPICS[source] if re.search(p,title,re.I)),None)
+
+def title_metadata(src, title, tag, *, cached=False):
+    # BEA/EIA public-government releases and MODS pages verified with KOGL type 1.
+    # Other sources remain link-only. Importance describes the topic, not a market reaction.
+    if src not in {'BEA', 'EIA', 'MODS'} or not isinstance(title, str):
+        return {}
+    clean = ' '.join((title if cached else unescape(title)).split())
+    if cached and clean != title:
+        return {}
+    title = clean
+    if not 1 <= len(title) <= 240 or re.search(r'[\x00-\x1f\x7f-\x9f<>]', title):
+        return {}
+    detail = tag if src == 'BEA' and tag == topic(src, title) else None
+    if src == 'BEA' and detail is None:
+        return {}
+    major = src == 'MODS' or detail in {'growth', 'income', 'trade'}
+    return {'title': title, 'priority': 'major' if major else 'context',
+            **({'topicDetail': detail} if detail else {})}
+
 
 def check_page(src, html, title, day, url, fields):
     # Inspect public headings and publication metadata only. Never copy article text.
@@ -212,7 +234,8 @@ def evaluate_feed(src, snap, now, fetch, permitted=None, audit_overflow=False):
             stats['verifiedBeyondLimit']+=1
             continue
         field = 'releaseDate' if src in ('MODS','MOTIR') else 'publishedAt'
-        rows.append({field:fields[field],'url':url,**({'topic':tag} if src in EXTRA else {})})
+        rows.append({field:fields[field],'url':url,**({'topic':tag} if src in EXTRA else {}),
+                     **title_metadata(src,title,tag)})
     stats['shown']=len(rows)
     return rows,dict(stats)
 
@@ -238,9 +261,12 @@ def retain_on_timeout(prior, links, audit, now):
                 continue
             keep, ids, seen = [], set(), set()
             for row in rows:
-                if not isinstance(row, dict) or set(row) != {'url','topic','releaseDate'}:
+                if not isinstance(row, dict) or set(row) not in ({'url','topic','releaseDate'}, {'url','topic','releaseDate','title','priority'}):
                     raise ValueError('bad fields')
                 tag, date, url = row['topic'], row['releaseDate'], row['url']
+                metadata = title_metadata(src, row.get('title'), tag, cached=True)
+                if 'title' in row and (not metadata or metadata != {k:row[k] for k in ('title','priority')}):
+                    raise ValueError('bad cached title')
                 match = re.fullmatch(EXTRA[src][1], url)
                 start = kr_day_start(datetime.strptime(date, '%Y-%m-%d'))
                 if (not match or match[1] in ids or (date, tag) in seen or tag not in dict(TOPICS[src])
@@ -250,7 +276,7 @@ def retain_on_timeout(prior, links, audit, now):
                 ids.add(match[1])
                 seen.add((date, tag))
                 if now - start <= v3.WINDOW:
-                    keep.append(dict(url=url, topic=tag, releaseDate=date))
+                    keep.append(dict(url=url, topic=tag, releaseDate=date, **metadata))
         except (ValueError, TypeError, OverflowError, KeyError):
             continue
         if keep:
