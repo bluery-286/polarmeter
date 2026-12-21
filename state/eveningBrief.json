@@ -1,37 +1,56 @@
 {
  "current": {
-  "actual": {
-   "afterOpenPct": 1.42,
-   "closePct": 1.46,
-   "source": "yahoo_gspc"
-  },
-  "call": null,
+  "actual": null,
+  "call": "up",
   "copy": {
+   "caveat": {
+    "en": "After the open it is about a coin flip (56%). Not a signal to chase.",
+    "ko": "다만 장이 열린 뒤 더 오를지는 반반이에요(56%). 따라 사거나 팔라는 신호가 아니에요."
+   },
    "events": [],
-   "note": {
-    "en": "Contract roll distorts the futures price this week.",
-    "ko": "이 주간엔 선물 가격이 바뀌는 월물 때문에 튀어서 출발 신호가 정확하지 않아요."
+   "hold": {
+    "en": "Of 47 days with futures this far ahead, 33 still closed above the previous close (8 flat).",
+    "ko": "선물이 이만큼 앞선 날 47번 중 33번은 그 플러스가 마감까지 남았어요 (보합 8번)."
+   },
+   "kospi": {
+    "en": "Overnight chips and Korea ETF moves feed tomorrow's 8:05 morning forecast.",
+    "ko": "밤사이 반도체와 한국 관련 ETF 흐름은 내일 아침 8:05 꽁치 예보에 이어서 반영돼요."
+   },
+   "start": {
+    "en": "S&P futures +0.54% · Nasdaq futures +0.65% (21:17 KST, vs previous close)",
+    "ko": "S&P 선물 +0.54% · 나스닥 선물 +0.65% (21:17 기준, 전날 마감 대비)"
    },
    "title": {
-    "en": "Futures roll week: no read tonight",
-    "ko": "선물 만기 교체 주간이라 쉬어요"
+    "en": "US tonight: starting strong",
+    "ko": "오늘 밤 미국장, 강세 출발 구간이에요"
    }
   },
-  "inputs": null,
-  "issuedAt": null,
+  "inputs": {
+   "esPct": 0.54,
+   "nqPct": 0.65
+  },
+  "issuedAt": "2026-12-21T12:17:05Z",
   "origin": "live",
   "outcome": null,
-  "prevSession": "2026-12-17",
-  "restReason": "futures_roll",
-  "state": "rest",
-  "stats": null,
-  "targetSession": "2026-12-18"
+  "prevSession": "2026-12-18",
+  "restReason": null,
+  "state": "issued",
+  "stats": {
+   "afterOpenSameShare": 0.555,
+   "band": "0.5-0.8",
+   "days": 47,
+   "flat": 8,
+   "flipped": 6,
+   "held": 33,
+   "period": "2024-06 ~ 2026-11"
+  },
+  "targetSession": "2026-12-21"
  },
  "disclaimer": {
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-18T21:16:33Z",
+ "generatedAt": "2026-12-21T12:17:05Z",
  "ledger": [
   {
    "actual": {
@@ -1160,11 +1179,35 @@
    "state": "rest",
    "stats": null,
    "targetSession": "2026-12-18"
+  },
+  {
+   "actual": null,
+   "call": "up",
+   "inputs": {
+    "esPct": 0.54,
+    "nqPct": 0.65
+   },
+   "issuedAt": "2026-12-21T12:17:05Z",
+   "origin": "live",
+   "outcome": null,
+   "prevSession": "2026-12-18",
+   "restReason": null,
+   "state": "issued",
+   "stats": {
+    "afterOpenSameShare": 0.555,
+    "band": "0.5-0.8",
+    "days": 47,
+    "flat": 8,
+    "flipped": 6,
+    "held": 33,
+    "period": "2024-06 ~ 2026-11"
+   },
+   "targetSession": "2026-12-21"
   }
  ],
  "modelVersion": "us-start-hold-v1",
- "nextIssueAt": "2026-12-21T12:00:00Z",
- "phase": "scored",
+ "nextIssueAt": "2026-12-22T12:00:00Z",
+ "phase": "evening",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
