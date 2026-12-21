@@ -1,66 +1,46 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-21T00:31:08Z",
+ "generatedAt": "2026-12-21T06:46:07Z",
  "markets": {
   "kr": {
-   "basisSession": "2026-12-18",
-   "close": {
-    "basis": "actual_open",
-    "call": "up",
-    "hitPct": 90.2,
-    "lean": "up",
-    "sampleDays": 3620,
-    "tier": "clear"
-   },
+   "basisSession": "2026-12-21",
+   "close": null,
    "days": [
     {
      "closed": false,
-     "conePct": 6.84,
-     "date": "2026-12-21",
-     "rangePct": 3.7,
+     "conePct": 7.57,
+     "date": "2026-12-22",
+     "rangePct": 4.42,
      "sessionsAhead": 0,
      "stageRecord": {
-      "meanAbsPct": 1.82,
-      "over2Pct": 30.5
-     },
-     "swingStage": 4,
-     "weekday": 0
-    },
-    {
-     "closed": false,
-     "conePct": 10.17,
-     "date": "2026-12-22",
-     "rangePct": 4.39,
-     "sessionsAhead": 1,
-     "stageRecord": {
-      "meanAbsPct": 1.76,
-      "over2Pct": 28.4
+      "meanAbsPct": 1.77,
+      "over2Pct": 29.1
      },
      "swingStage": 4,
      "weekday": 1
     },
     {
      "closed": false,
-     "conePct": 12.5,
+     "conePct": 10.86,
      "date": "2026-12-23",
-     "rangePct": 4.25,
-     "sessionsAhead": 2,
+     "rangePct": 4.55,
+     "sessionsAhead": 1,
      "stageRecord": {
-      "meanAbsPct": 1.74,
-      "over2Pct": 27.8
+      "meanAbsPct": 1.76,
+      "over2Pct": 28.4
      },
      "swingStage": 4,
      "weekday": 2
     },
     {
      "closed": false,
-     "conePct": 14.61,
+     "conePct": 13.21,
      "date": "2026-12-24",
-     "rangePct": 4.4,
-     "sessionsAhead": 3,
+     "rangePct": 4.38,
+     "sessionsAhead": 2,
      "stageRecord": {
-      "meanAbsPct": 1.72,
-      "over2Pct": 27.2
+      "meanAbsPct": 1.74,
+      "over2Pct": 27.8
      },
      "swingStage": 4,
      "weekday": 3
@@ -82,20 +62,25 @@
      "closedReason": "한국장 주말 휴장",
      "date": "2026-12-27",
      "weekday": 6
+    },
+    {
+     "closed": false,
+     "conePct": 15.3,
+     "date": "2026-12-28",
+     "rangePct": 4.51,
+     "sessionsAhead": 3,
+     "stageRecord": {
+      "meanAbsPct": 1.72,
+      "over2Pct": 27.2
+     },
+     "swingStage": 4,
+     "weekday": 0
     }
    ],
-   "issuedAt": "2026-12-21T00:31:08Z",
-   "open": {
-    "actualPct": 1.21,
-    "basis": "us_session",
-    "call": "none",
-    "hitPct": 63.2,
-    "lean": "down",
-    "sampleDays": 2620,
-    "tier": "none"
-   },
-   "slot": "0905",
-   "target": "2026-12-21"
+   "issuedAt": "2026-12-21T06:46:07Z",
+   "open": null,
+   "slot": "close",
+   "target": "2026-12-22"
   },
   "us": {
    "basisSession": "2026-12-18",
@@ -284,10 +269,10 @@
  },
  "regime": {
   "kr": {
-   "recentPct": 1.32,
+   "recentPct": 1.61,
    "state": "calmer",
-   "through": "2026-12-18",
-   "usualPct": 3.14
+   "through": "2026-12-21",
+   "usualPct": 3.02
   },
   "us": {
    "recentPct": 1.65,
@@ -301,10 +286,10 @@
  "track": {
   "dayLog": {
    "kr": {
-    "2026-12-21": 4,
     "2026-12-22": 4,
     "2026-12-23": 4,
-    "2026-12-24": 4
+    "2026-12-24": 4,
+    "2026-12-28": 4
    },
    "us": {
     "2026-12-21": 4,
@@ -2137,6 +2122,21 @@
     ],
     "market": "us",
     "target": "2026-12-21"
+   },
+   {
+    "actual": null,
+    "issues": [
+     {
+      "at": "2026-12-21T06:46:07Z",
+      "close": null,
+      "open": null,
+      "rangePct": 4.42,
+      "slot": "close",
+      "stage": 4
+     }
+    ],
+    "market": "kr",
+    "target": "2026-12-22"
    }
   ],
   "since": "2026-11-27",
