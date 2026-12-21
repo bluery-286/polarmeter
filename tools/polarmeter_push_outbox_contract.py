@@ -535,31 +535,39 @@ def check_public_shape() -> None:
         raise AssertionError(f'the shape check accepted {case!r}')
 
 
-def check_evening_prepared_not_listed() -> None:
+def check_evening_consent_topics_and_pause() -> None:
     """The evening notification is built and passes every copy rule, but is never listed while the switch is off."""
     block = ebc.sample_evening_block()
     snap = {'eveningBrief': block}
     issued = datetime.fromisoformat(block['current']['issuedAt'].replace('Z', '+00:00'))
-    assert po.EVENING_PUSH_LISTED is False, 'the evening notification is paused until the consent version (형 2026-12-07)'
+    assert po.EVENING_PUSH_LISTED is True, 'explicit opt-in-only release is enabled'
+    original = po.EVENING_PUSH_LISTED
     po.EVENING_PUSH_LISTED = False
     try:
         assert po.build_items(snap, issued) == [], 'switch off: nothing listed'
     finally:
-        po.EVENING_PUSH_LISTED = False
+        po.EVENING_PUSH_LISTED = original
     item = po.evening_item(snap, issued)
     assert item and not po.item_problems(item), (item, item and po.item_problems(item))
-    assert item['id'] == 'us_evening:2026-11-10' and item['topics'] == ['kr_us_evening_ko', 'kr_us_evening_en']
+    assert item['id'] == 'us_evening:2026-11-10' and item['topics'] == ['kr_us_evening_optin_v1_ko', 'kr_us_evening_optin_v1_en']
     assert item['sendAfter'] == block['current']['issuedAt'] and item['expireAt'] == '2026-11-10T14:30:00Z'   # 09:30 New York
     assert item['body']['ko'].startswith('강세 출발 구간이에요. S&P 선물 +0.60%'), item['body']
     assert item['open'] == {'screen': 'home', 'focus': 'evening', 'targetSession': '2026-11-10'}
     po.assert_public_push_outbox({**po.empty_block(issued), 'items': [item]})
+    legacy = {**item, 'topics': ['kr_us_evening_ko', 'kr_us_evening_en']}
+    try:
+        po.assert_public_push_outbox({**po.empty_block(issued), 'items': [legacy]})
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError('legacy evening topics must be rejected')
     assert po.evening_item(snap, datetime.fromisoformat('2026-11-10T14:30:00+00:00')) is None, 'dropped at the US open'
     quiet = deepcopy(block)
     quiet['current']['call'] = 'none'
     quiet['current']['inputs'] = {**(quiet['current'].get('inputs') or {}), 'esPct': -0.06, 'nqPct': -0.71}
     calm = po.evening_item({'eveningBrief': quiet}, issued)   # 형 2026-12-03: a night without a clear start is sent too
     assert calm and not po.item_problems(calm), (calm, calm and po.item_problems(calm))
-    assert calm['hasCall'] is False and calm['topics'] == ['kr_us_evening_ko', 'kr_us_evening_en']
+    assert calm['hasCall'] is False and calm['topics'] == ['kr_us_evening_optin_v1_ko', 'kr_us_evening_optin_v1_en']
     assert calm['title'] == po.TITLE_EVENING, calm['title']
     assert calm['body']['ko'] == '오늘 밤은 출발 방향이 뚜렷하지 않아요. S&P 선물 −0.06% · 나스닥 선물 −0.71%', calm['body']
     assert calm['body']['en'] == 'No clear start tonight: S&P futures −0.06%, Nasdaq futures −0.71%', calm['body']
@@ -574,7 +582,7 @@ def check_evening_prepared_not_listed() -> None:
     try:
         assert ids(po.build_items(snap, issued)) == ['us_evening:2026-11-10']
     finally:
-        po.EVENING_PUSH_LISTED = False
+        po.EVENING_PUSH_LISTED = original
 
 
 def check_wired_after_coach_brief() -> None:
@@ -618,7 +626,7 @@ def main() -> None:
     check_never_raises()
     check_public_shape()
     check_wired_after_coach_brief()
-    check_evening_prepared_not_listed()
+    check_evening_consent_topics_and_pause()
     if args.samples_dir:
         write_samples(args.samples_dir)
     print('PASS push outbox: 08:05 Seoul time all year, weekends and holidays, topics by day type, 08:55 and 18:00 expiry, '
