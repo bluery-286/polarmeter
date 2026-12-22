@@ -266,6 +266,15 @@ jobs:
             git -C "$RUNNER_TEMP/data-history" checkout -q --orphan data-history-start
             git -C "$RUNNER_TEMP/data-history" rm -rf -q . || true
           fi
+      - name: Reuse news index files already read today
+        # Without this every run would download the same day of GDELT files again.
+        if: steps.cache_guard.outputs.should_build == 'true'
+        continue-on-error: true
+        uses: actions/cache@a7833574556fa59680c1b7cb190c1735db73ebf0 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/market-news-cache
+          key: market-news-${{ github.run_id }}
+          restore-keys: market-news-
       - name: Build Pages payload
         if: steps.cache_guard.outputs.should_build == 'true'
         env:
@@ -292,6 +301,8 @@ jobs:
           PYTHONPATH=tools python3 tools/polarmeter_week_outlook_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_coach_brief_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_move_cause_contract.py
+          PYTHONPATH=tools python3 tools/market_news_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_kr_holiday_guard_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_push_outbox_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_news_event_coverage_contract.py
           PYTHONPATH=tools python3 tools/polarmeter_news_source_event_contract.py
@@ -326,6 +337,18 @@ jobs:
           if [[ -n "$entry" ]]; then
             [[ "$entry" == '100644 blob '* ]] || exit 1
             git cat-file blob "$previous:official-links.json" > "$dst"
+          fi
+          # Why the market moved (GDELT). A failure keeps the previous file and never blocks the market cache.
+          news="$RUNNER_TEMP/polarmeter-site/market-news.json"
+          if ! timeout 180 python3 tools/market_news.py --snapshot "$RUNNER_TEMP/polarmeter-site/market-snapshot-latest.json" \
+              --cache "$RUNNER_TEMP/market-news-cache" --output "$RUNNER_TEMP/market-news.json"; then
+            echo "::warning::market news was not refreshed; the previous file stays"
+            rm -f "$RUNNER_TEMP/market-news.json"
+          fi
+          if test -f "$RUNNER_TEMP/market-news.json"; then
+            cp "$RUNNER_TEMP/market-news.json" "$news"
+          elif [[ "$(git ls-tree "$previous" -- market-news.json)" == '100644 blob '* ]]; then
+            git cat-file blob "$previous:market-news.json" > "$news"
           fi
           python3 tools/polarmeter_security_contract.py --public-dir "$RUNNER_TEMP/polarmeter-site"
           python3 tools/polarmeter_github_pages_smoke.py --prepared-site "$RUNNER_TEMP/polarmeter-site"
