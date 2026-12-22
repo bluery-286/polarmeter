@@ -54,6 +54,16 @@ def main():
     assert mn.cause(rows(*['코스닥 급등…바이오 훈풍'] * 3), 'KR', 1)['kind'] is None
     tariff = mn.cause(rows(*['관세 우려에 코스피 하락'] * 3), 'KR', -1)['causes']
     assert [item['label'] for item in tariff] == ['관세 우려'], tariff
+    # Review of PR 121: company reports do not add votes; a driver's own move is not the index's; date-only quotes count.
+    mixed = rows('코스피, 자사주 소각 호재에 상승', '삼성전자, 자사주 소각 호재에 상승', '삼성전자, 자사주 소각 호재에 상승')
+    assert mn.cause(mixed, 'KR', 1)['kind'] is None, mn.cause(mixed, 'KR', 1)
+    for title, sign in (('금리 상승 부담에 코스피 하락', -1), ('유가 급등 충격에 코스피 하락', -1), ('금리 하락에 뉴욕증시 상승', 1),
+                        ('환율 부담에 코스피 급락', -1), ('유가 급등', 0)):
+        assert mn.direction(title) == sign, (title, mn.direction(title))
+    rate = mn.cause(rows(*['금리 상승 부담에 코스피 하락'] * 3), 'KR', -1)
+    assert rate['kind'] == 'reason' and rate['causes'][0]['outlets'] == 3, rate
+    assert mn._parse('20261222') == mn._parse('2026-12-22') == datetime(2026, 12, 22, 6, 30, tzinfo=mn.UTC)
+    assert mn._parse('20261399') is None and mn._parse('2026-12-22T06:30:00') is None
     # Who sold is said as such, never as a reason.
     flow = mn.cause(rows('코스피, 외국인 매도에 2% 하락', '외국인 팔자에 코스피 급락', '코스피, 외국인·기관 매도에 약세'), 'KR', -1)
     assert flow['kind'] == 'flow' and flow['causes'][0]['label'] == '외국인·기관 매도', flow

@@ -156,8 +156,14 @@ def tidy(title):
     return re.sub(r'\s+', ' ', title).strip()
 
 
+# "금리 상승 부담에 코스피 하락": the rate rose, the index fell. The driver's own move is not the index's.
+DRIVER_MOVE = re.compile(r'(?:금리|국채|수익률|유가|환율|원화|달러|물가|CPI|PCE|금값|관세)(?:(?!코스피|코스닥|증시|나스닥|다우|지수)[^…⋯·,]){0,6}?'
+                         r'(?:' + UP + '|' + DOWN + ')')
+
+
 def direction(title):
     """+1, -1, or 0 when a title reports both ways or neither. The last move word wins only after a turn word."""
+    title = DRIVER_MOVE.sub(' ', title)
     turned = re.findall(r'(상승|하락|반등|약세|강세)\s?전환', title)
     if turned:
         return 1 if turned[-1] in ('상승', '반등', '강세') else -1
@@ -268,6 +274,8 @@ def cause(rows, market, sign, minimum=MIN_OUTLETS):
             continue
         if market == 'KR' and re.search(US, text) and not re.search(r'코스피|코스닥|삼성전자|하이닉스|삼전닉스', text):
             continue
+        if not INDEX[market].search(text):
+            continue   # a report on one company or KOSDAQ is no vote on why the index moved
         matched.append((row, text))
     links, chunks, labels, flow = defaultdict(list), defaultdict(list), {}, []
     for row, text in matched:
@@ -306,8 +314,6 @@ def cause(rows, market, sign, minimum=MIN_OUTLETS):
     for key in ranked:
         if votes[key] < minimum or len(out['causes']) == 2:
             break
-        if not any(INDEX[market].search(row['title']) for row in links[key]):
-            continue   # one company's or KOSDAQ's reason is not the index's
         if not any(row['url'].startswith('https://') for row in links[key]):
             continue
         urls = {row['url'] for row in links[key]}
@@ -336,6 +342,13 @@ MARKETS = {
 
 
 def _parse(value):
+    text = str(value).strip()
+    if re.fullmatch(r'\d{8}|\d{4}-\d{2}-\d{2}', text):
+        # The Korean exchange feed gives only the session date: take that day's 15:30 KST close.
+        try:
+            return datetime.strptime(text.replace('-', ''), '%Y%m%d').replace(hour=6, minute=30, tzinfo=UTC)
+        except ValueError:
+            return None
     try:
         moment = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
     except ValueError:
