@@ -115,22 +115,22 @@
    "usSettled": true
   },
   {
-   "asOf": "2026-12-23T07:47:32.406466Z",
+   "asOf": "2026-12-23T08:17:25.635006Z",
    "dateKst": "2026-12-23",
    "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-23T07:47:32.406466Z",
+   "krAsOf": "2026-12-23T08:17:25.635006Z",
    "krLabel": "중립 · 관망",
    "krScore": 47,
    "krSettled": true,
    "sessionType": "normal",
    "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-23T07:47:32.406466Z",
+   "usAsOf": "2026-12-23T08:17:25.635006Z",
    "usLabel": "중립 · 관망",
    "usScore": 40,
    "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-23T07:47:32.406466Z",
+ "updatedAt": "2026-12-23T08:17:25.635006Z",
  "version": "temperature-history-v1"
 }
