@@ -653,10 +653,8 @@ def candidate_data_date_kst(value: Any) -> Any:
 
 
 def is_kr_intraday_guard_active(now: datetime | None = None) -> bool:
-    current = (now or datetime.now(timezone.utc)).astimezone(KST)
-    if current.weekday() >= 5:
-        return False
-    return time(9, 30) <= current.time() <= time(16, 40)
+    # The market calendar, not the weekday: on 12-25 and 12-31 the last close is the current value, not a stale one.
+    return is_kr_market_active(now or datetime.now(timezone.utc), time(9, 30), time(16, 40))
 
 
 def kr_intraday_stale_reason(key: str, provider: str, item: dict[str, Any]) -> str | None:
