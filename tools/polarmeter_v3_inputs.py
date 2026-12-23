@@ -30,7 +30,7 @@ import polarmeter_thermo as thermo
 KST = ZoneInfo('Asia/Seoul')
 YAHOO_DAILY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1y&interval=1d'
 NAVER_FLOW_URL = 'https://m.stock.naver.com/api/index/{market}/trend?bizdate={day}'
-NAVER_PRICE_URL = 'https://m.stock.naver.com/api/index/{market}/price?pageSize=2&page=1'
+NAVER_PRICE_URL = 'https://m.stock.naver.com/api/index/{market}/price?pageSize=5&page=1'
 NAVER_DAILY_PRICE_URL = 'https://m.stock.naver.com/api/index/{market}/price?pageSize={size}&page=1'
 NAVER_DAILY_PAGE_SIZE = 60  # the endpoint refuses 100
 NAVER_PRICE_SOURCE = 'naver_index_price'
@@ -39,7 +39,7 @@ REQUEST_HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; PolarMeterCache/1.0)'
 FLOW_RETENTION_SESSIONS = 80
 FLOW_BACKFILL_PER_RUN = 25
 FLOW_SETTLE_TIME_KST = (15, 40)
-PREVIOUS_CLOSE_TOLERANCE = 0.003
+PREVIOUS_CLOSE_TOLERANCE = 0.005  # index points: Naver rounds to 0.01, Yahoo carries float noise
 FLOW_SOURCE_ID = 'public-investor-flow-delayed'
 
 Fetch = Callable[[str], Any]
@@ -173,9 +173,15 @@ def flows_by_date(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def naver_previous_close(market: str, session_day: str, fetch: Fetch = fetch_json) -> float | None:
     """Official close of the session before `session_day`, from Naver's daily rows."""
     rows = fetch(NAVER_PRICE_URL.format(market=market))
-    if not isinstance(rows, list) or len(rows) < 2 or rows[0].get('localTradedAt') != session_day:
+    if not isinstance(rows, list):
         return None
-    return number(rows[1].get('closePrice'))
+    # Newest first. The day need not be the first row: just after 09:00 Naver already lists today
+    # while the delayed quote is still yesterday's, and the change must not fall back to Yahoo's base.
+    for row, before in zip(rows, rows[1:]):
+        if row.get('localTradedAt') == session_day:
+            close = number(before.get('closePrice'))
+            return close if close and close > 0 and str(before.get('localTradedAt') or '9') < session_day else None
+    return None
 
 
 def naver_kospi_prices(rows: Any) -> dict[str, dict[str, Any]]:
@@ -232,10 +238,11 @@ def fetch_kospi_daily(fetch: Fetch = fetch_json, market: str = 'KOSPI') -> dict[
 
 
 def cross_check_kr_previous_close(signals: dict[str, Any], now: datetime, fetch: Fetch = fetch_json) -> list[dict[str, Any]]:
-    """Recompute KOSPI/KOSDAQ change from the official previous close when the quote's base is off.
+    """Recompute KOSPI/KOSDAQ change from the official previous close whenever the quote's base differs.
 
     2026-11-04: a missing Yahoo bar made the base the 11/02 close and published a
-    flat open as -3.54%. The check only applies to a quote dated today in KST.
+    flat open as -3.54%. 2026-12-23: Yahoo's 12/22 close was 6.2 points low, so +0.97% was
+    published as +1.09%. The base is the session before the quote's own KST date.
     """
     applied = []
     for key, market in (('kospi', 'KOSPI'), ('kosdaq', 'KOSDAQ')):
@@ -251,7 +258,7 @@ def cross_check_kr_previous_close(signals: dict[str, Any], now: datetime, fetch:
             continue
         if value is None or official is None:
             continue
-        if base is not None and abs(base / official - 1) <= PREVIOUS_CLOSE_TOLERANCE:
+        if base is not None and abs(base - official) <= PREVIOUS_CLOSE_TOLERANCE:
             continue
         signal['previousClose'] = official
         signal['change'] = value - official

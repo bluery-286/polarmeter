@@ -135,6 +135,34 @@ def check_previous_close_cross_check() -> None:
     yesterday = {'kospi': {'value': 5648.79, 'previousClose': 5859.08, 'changePct': -3.59, 'dataAsOf': '2026-11-03T06:30:00Z'}}
     assert cross_check_kr_previous_close(yesterday, datetime(2026, 11, 4, 1, 0, tzinfo=timezone.utc), fetch) == []
 
+    # 2026-12-23: Yahoo's 12/22 close was slightly off (0.12% and 0.02%), which moved the published change.
+    def day(date, close):
+        return {'localTradedAt': date, 'closePrice': close}
+    rows = {'KOSPI': [day('2026-12-23', '5,223.44'), day('2026-12-22', '5,173.41'), day('2026-12-21', '5,290.34')],
+            'KOSDAQ': [day('2026-12-23', '740.53'), day('2026-12-22', '744.27'), day('2026-12-21', '759.19')]}
+
+    def quotes():
+        return {'kospi': {'value': 5223.44, 'previousClose': 5167.2099609375, 'changePct': 1.0882, 'dataAsOf': '2026-12-23T06:32:20Z'},
+                'kosdaq': {'value': 740.53, 'previousClose': 744.0900268554688, 'changePct': -0.4784, 'dataAsOf': '2026-12-23T06:32:30Z'}}
+    evening = datetime(2026, 12, 23, 9, 17, tzinfo=timezone.utc)
+    signals = quotes()
+    assert [row['key'] for row in cross_check_kr_previous_close(signals, evening, fetch)] == ['kospi', 'kosdaq']
+    assert round(signals['kospi']['changePct'], 2) == 0.97 and round(signals['kosdaq']['changePct'], 2) == -0.5
+    assert round(signals['kospi']['change'], 2) == 50.03 and round(signals['kosdaq']['change'], 2) == -3.74
+    # Float noise around the same close is not a correction.
+    noisy = {'kospi': {'value': 5223.44, 'previousClose': 5173.41015625, 'changePct': 0.967, 'dataAsOf': '2026-12-23T06:32:20Z'}}
+    assert cross_check_kr_previous_close(noisy, evening, fetch) == [] and noisy['kospi']['changePct'] == 0.967
+    # Next morning Naver lists the new session first while the quote is still 12/23's.
+    rows = {'KOSPI': [day('2026-12-24', '5,230.00'), *rows['KOSPI']], 'KOSDAQ': [day('2026-12-24', '741.00'), *rows['KOSDAQ']]}
+    signals = quotes()
+    cross_check_kr_previous_close(signals, datetime(2026, 12, 24, 0, 5, tzinfo=timezone.utc), fetch)
+    assert signals['kospi']['previousClose'] == 5173.41 and signals['kosdaq']['previousClose'] == 744.27
+    # A missing or unreadable previous row leaves the quote as it was.
+    for broken in ([day('2026-12-23', '5,223.44')], [day('2026-12-23', '5,223.44'), day('2026-12-22', '-')], {}, []):
+        rows = {'KOSPI': broken, 'KOSDAQ': broken}
+        signals = quotes()
+        assert cross_check_kr_previous_close(signals, evening, fetch) == [] and signals == quotes()
+
 
 def check_link_signals() -> None:
     series = synthetic_series(overrides={'EWY': [1.2, 0.0], 'SOXX': [2.5, 0.0], '091160.KS': [-1.8], 'KRW=X': [0.8]})
