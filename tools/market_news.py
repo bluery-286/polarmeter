@@ -398,7 +398,7 @@ WHY_CUT = re.compile(r'코스피|코스닥|증시|외국인|기관|개인|투자
 WHY_SIDE = {1: re.compile(r'(?:훈풍|호재|기대감?|호실적|수주|공급\s?계약|증액|완화|협력|타결|통과|출시|상향|복귀|개선|흑자|배당|소각)$'),
             -1: re.compile(r'(?:우려|쇼크|충격|악재|부담|공포|리스크|불안|규제|통제|여파|부진|둔화|하향|적자|과징금|중단)$')}
 PRIVATE = re.compile(r'불륜|사생활|이혼|스캔들|성추|사망|투신|눈물')   # a person's private life is not a market reason here
-SETTLED = re.compile(r'털었|털고|검거|재개|정상화|복구|불복|소송|손배|패소|승소|정지|철회|취소|무산|부인|사실\s?없|잔고|누적|돌파|반사이익|예방|방지|대책|청약률|전망|기대|추진설')
+SETTLED = re.compile(r'털었|털고|검거|재개|정상화|복구|불복|소송|손배|패소|승소|정지|철회|취소|무산|부인|기각|각하|무혐의|불기소|불송치|사실\s?없|잔고|누적|돌파|반사이익|예방|방지|대책|청약률|전망|기대|추진설')
 MAX_STOCKS = 4   # for each market
 
 
@@ -454,13 +454,35 @@ def _move(row, text, pattern):
     return (1 if up else -1), int(size[1])
 
 
+COOPERATE = next(pattern for label, _, pattern in EVENTS if label == '협력')
+
+
+def _partners_part(text):
+    """The words of a title that can name who cooperates. "삼성전자 하락…현대차·구글, 자율주행 협력" is not about Samsung."""
+    pieces = re.split(r'[…⋯]+|\.{2,3}|[;|]', text)
+    at = next((i for i, piece in enumerate(pieces) if COOPERATE.search(piece)), None)
+    if at is None:
+        return ''
+
+    everyone = [pattern for _, _, pattern in COMPANIES] + [pattern for _, pattern in PARTNERS]
+
+    def named(piece):   # a company that only moved is not a side of the deal
+        deal = next((part for part in re.split(r',\s*', piece) if COOPERATE.search(part)), '')
+        if sum(bool(pattern.search(deal)) for pattern in everyone) >= 2:
+            return deal   # "삼성전자, 현대차·구글 협력에 하락": both sides are already in these words
+        kept = [part for part in re.split(r',\s*', piece) if COOPERATE.search(part) or not re.search(MOVE_UP + '|' + MOVE_DOWN, part)]
+        kept = ', '.join(kept)
+        return kept if any(pattern.search(kept) for pattern in everyone) else ''
+    return named(pieces[at]) or (named(pieces[at - 1]) if at else '')
+
+
 def _event(text, pattern, event, label):
     """Is this title about this company doing or meeting the event, right now?"""
     hit, what = pattern.search(text), event.search(text)
     if not hit or not what or SETTLED.search(text) or re.search(r'배구|야구|농구|축구|KOVO|선발|감독', text):
         return False
     if label == '협력':
-        return True
+        return bool(pattern.search(_partners_part(text)))
     first = min((m.start() for _, _, other in COMPANIES for m in [other.search(text)] if m), default=0)
     # The company named first is the subject; "LG엔솔에 공급 계약" and "A와 B" make it the other side.
     return hit.start() == first and hit.start() < what.start() and not re.match(r'(?:에|에게|와|과|발)(?=\s)', text[hit.end():]) \
@@ -513,8 +535,9 @@ def stocks_today(rows, limit=2 * MAX_STOCKS):
         if best:
             count, label, tone, hits = best
             if label == '협력':
-                mates = Counter(other for _, text in hits for other, _, p in COMPANIES if other != name and p.search(text))
-                mates.update(other for _, text in hits for other, p in PARTNERS if p.search(text))
+                sides = [_partners_part(text) for _, text in hits]
+                mates = Counter(other for side in sides for other, _, p in COMPANIES if other != name and p.search(side))
+                mates.update(other for side in sides for other, p in PARTNERS if p.search(side))
                 mate = next((other for other, n in mates.most_common(1) if n * 2 > len(hits)), None)
                 if not mate:
                     continue   # "cooperation" with nobody named says nothing
@@ -612,16 +635,25 @@ def summary(kind, causes, sign, pct, market='KR', early=False):
     return '여러 언론사가 함께 꼽은 뚜렷한 이유를 찾지 못했어요.'
 
 
-def market_block(market, snapshot, now, cache, fetch=_fetch):
-    key, name, clock, offset, length = MARKETS[market]
+def session_of(market, snapshot, now):
+    """The local date of the market's last session, from its index quote. None when the quote cannot say."""
+    key, _, clock, _, _ = MARKETS[market]
     signal = (snapshot.get('signals') or {}).get(key) or {}
     as_of, pct = _parse(signal.get('dataAsOf')), signal.get('changePct')
-    if signal.get('status') != 'ok' or as_of is None or isinstance(pct, bool) or not isinstance(pct, (int, float)):
+    if signal.get('status') != 'ok' or as_of is None or isinstance(pct, bool) or not isinstance(pct, (int, float)) or now - as_of > timedelta(days=5):
         return None
-    session = (as_of + clock).date()   # an after-hours New York quote is past midnight in UTC
+    return (as_of + clock).date()   # an after-hours New York quote is past midnight in UTC
+
+
+def market_block(market, snapshot, now, cache, fetch=_fetch):
+    key, name, _, offset, length = MARKETS[market]
+    session = session_of(market, snapshot, now)
+    if session is None:
+        return None
+    pct = snapshot['signals'][key]['changePct']
     start = datetime(session.year, session.month, session.day, tzinfo=UTC) + offset
     end = min(now, start + length)
-    if end <= start or now - as_of > timedelta(days=5):
+    if end <= start:
         return None
     rows, files = collect(start, end, cache, fetch)
     if files['missing'] * 4 > files['files'] or not rows:
@@ -639,12 +671,14 @@ def market_block(market, snapshot, now, cache, fetch=_fetch):
             'checkedThrough': end.isoformat().replace('+00:00', 'Z')}
 
 
-def us_stocks(block, now, cache, fetch):
+def us_stocks(session, now, cache, fetch):
     """The last US session's stocks from English titles. None when too many files are missing."""
-    if not block:
+    if not session:
         return None
-    day = datetime.fromisoformat(block['session']).replace(tzinfo=ZoneInfo('America/New_York'))
+    day = datetime(session.year, session.month, session.day, tzinfo=ZoneInfo('America/New_York'))
     start, close = day.replace(hour=9, minute=30).astimezone(UTC), day.replace(hour=16).astimezone(UTC)
+    if now <= start:
+        return None
     rows, files = collect(start, min(now, start + timedelta(hours=19)), Path(cache) / 'en', fetch, keep=us.outlet_en)
     return None if files['missing'] * 4 > files['files'] else us.us_stocks(rows, close.isoformat())
 
@@ -655,7 +689,7 @@ def build(snapshot, now, cache, fetch=_fetch, fetch_english=_fetch_english):
     rows, files = collect(now - timedelta(hours=STOCK_HOURS), now, cache, fetch)
     korean = [] if files['missing'] * 4 > files['files'] else stocks_today(rows, 2 * len(COMPANIES))
     try:
-        abroad = us_stocks(next((block for block in shown if block['market'] == 'US'), None), now, cache, fetch_english)
+        abroad = us_stocks(session_of('US', snapshot, now), now, cache, fetch_english)   # the English files do not need the Korean ones
     except Exception as error:   # an extra list must never stop the reasons and the Korean stocks
         print(f'us stocks: {type(error).__name__}', file=sys.stderr)
         abroad = None

@@ -124,17 +124,27 @@ def main():
     assert lines('한화오션 압수수색', '한화오션 압수수색') == [], 'an event needs three outlets'
     assert lines(*['마이크론 파업 예고, 삼성전자 반사이익'] * 3) == [], 'the other company does not get the event'
     assert lines('[특징주] 엔비디아 4% 하락, 불륜 파문 충격') == ['엔비디아 4%대 하락'], 'private life is never a reason'
+    # Codex on #122: a rejected warrant is no raid, and a company that only fell is no side of somebody else's deal.
+    assert lines(*['삼성전자 압수수색 영장 기각'] * 3) == [] and lines(*['카카오, 과징금 소송 각하'] * 3) == []
+    assert lines(*['삼성전자 하락…현대차·구글, 자율주행 협력'] * 3) == ['구글(알파벳), 현대차와 협력'], lines(*['삼성전자 하락…현대차·구글, 자율주행 협력'] * 3)
+    assert lines(*['삼성전자 하락, 현대차·구글 자율주행 협력'] * 3) == ['구글(알파벳), 현대차와 협력']
+    assert lines(*['삼성전자, 현대차·구글 자율주행 협력에 하락'] * 3) == ['구글(알파벳), 현대차와 협력']
+    assert lines(*['구글, 현대차와 자율주행 협력'] * 3) == ['구글(알파벳), 현대차와 협력']
+    assert lines(*['현대차·구글…자율주행 협력'] * 3) == ['구글(알파벳), 현대차와 협력'], 'both sides may stand before the dots'
+    assert lines(*['삼성전자 하락…자율주행 협력 확대'] * 3) == []
     import market_news_us as mu
 
-    def english(*titles, seen='2026-12-21T21:30:00+00:00'):
+    def english(*titles, seen='2026-12-21T21:30:00+00:00', early='2026-12-21T18:00:00+00:00'):   # the last title is from before the close
         hosts = ('www.cnbc.com', 'www.fool.com', 'www.investors.com', 'seekingalpha.com')
-        found = mu.us_stocks([{'seen': seen, 'host': hosts[i % 4], 'url': f'https://{hosts[i % 4]}/{i}', 'title': title} for i, title in enumerate(titles)],
+        found = mu.us_stocks([{'seen': seen if i < len(titles) - 1 else early, 'host': hosts[i % 4], 'url': f'https://{hosts[i % 4]}/{i}', 'title': title} for i, title in enumerate(titles)],
                              '2026-12-21T21:00:00+00:00')
         return [item['headline'] for item in found]
     assert english('Stock Market Today, Dec. 4: Nvidia Stock Sinks 8% as SEC Filing Fears Spark a Sell-Off', 'Nvidia shares plunge 8% on report quarterly filing will be further delayed') \
         == ['엔비디아 8%대 하락, 분기 보고서 제출 지연']
     assert english('Dow Rises As Nvidia Stock Falls', 'Nvidia Stock Slumps') == ['엔비디아 하락'], 'the move next to the name, not the index'
     assert english('Micron Stock Jumps', 'Micron Stock Drops') == [], 'no line when newsrooms disagree'
+    after = '2026-12-21T22:00:00+00:00'
+    assert english('Nvidia stock jumps after earnings', 'Nvidia stock jumps after earnings', early=after) == [], 'an after-close reaction is not the session'
     assert english('Micron Stock Jumps') == [], 'one newsroom without a reason is not enough'
     assert english('Why Is Tesla Stock Down 40% This Year?', 'Tesla Stock Fell 50% in 10 Weeks', 'Tesla shares rise in premarket', 'Could Tesla Stock Jump?') == [], 'not today'
     assert english('Broadcom AI chip revenue hit $22.3 billion, up 245%', 'Oracle Q2 Profit Falls 19%', 'Oracle Q2 Profit Falls 19%') == [], 'revenue is not a share price'
@@ -176,6 +186,12 @@ def main():
             broken = copy.deepcopy(mixed)
             change(broken)
             assert refused(broken)
+        # Codex on #122: the US index block may be missing while the English files are fine.
+        with tempfile.TemporaryDirectory() as fresh:
+            alone = mn.build(both, NOW, fresh, lambda stamp: day if stamp.hour == 1 and stamp.minute == 0 else None if stamp.day == 21 else [],
+                             lambda stamp: [{'seen': stamp.replace(tzinfo=mn.UTC).isoformat(), 'host': host, 'url': f'https://{host}/1', 'title': title}
+                                            for host, title in zip(('www.cnbc.com', 'www.fool.com'), deal)])
+            assert [b['market'] for b in alone['markets']] == ['KR'] and any(i['market'] == 'US' and i['links'][0].get('lang') == 'en' for i in alone['stocks']), alone
         saved = next((mn.Path(cache) / 'en').glob('*.json'))
         saved.write_text('')
         assert mn.build(both, NOW, cache, fetch, lambda stamp: 1 / 0)['stocks'] is not None and mn.build(both, NOW, cache, fetch, lambda stamp: 1 / 0)['markets'], 'a broken English copy or a crash there never stops the rest'
