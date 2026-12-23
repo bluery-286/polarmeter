@@ -11,17 +11,24 @@ from __future__ import annotations
 
 import argparse
 import html
+import http.client
 import io
 import json
 import re
+import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import market_news_us as us
 
 SCHEMA = 'polarmeter-market-news-v1'
 BASE = 'https://data.gdeltproject.org/gdeltv2/'
@@ -29,6 +36,8 @@ UTC = timezone.utc
 STEP = timedelta(minutes=15)
 MAX_ZIP = 40_000_000
 MAX_CSV = 200_000_000
+FILE_SECONDS = 15     # one file, however slowly it drips
+COLLECT_SECONDS = 30   # one collect(). Three of them must fit in the workflow's 180 seconds; what is cached stays, so the next run goes on from there
 MIN_OUTLETS = 3
 
 # Newsrooms that cover the Korean market. Anything else is ignored, so blogs and copied posts cannot vote.
@@ -70,15 +79,17 @@ SAME = (('앤스로픽', '앤트로픽'), ('외인', '외국인'), ('젠슨황',
         ('반도체 규제', '반도체 수출통제'), ('증시안정펀드', '증안펀드'), ('發', '발 '), ('산타 랠리', '산타랠리'))
 
 
-def _fetch(stamp, opener=urllib.request.urlopen):
+def _fetch(stamp, opener=urllib.request.urlopen, english=False):
     """Rows from one 15-minute file: {'seen','host','url','title'}. None when the file is missing or broken."""
-    name = f'{stamp:%Y%m%d%H%M%S}.translation.gkg.csv.zip'
+    name = f'{stamp:%Y%m%d%H%M%S}' + ('.gkg.csv.zip' if english else '.translation.gkg.csv.zip')
     try:
         request = urllib.request.Request(BASE + name, headers={'User-Agent': 'polarmeter-market-news'})
-        with opener(request, timeout=60) as reply:
-            blob = reply.read(MAX_ZIP + 1)
-        if len(blob) > MAX_ZIP:
-            return None
+        until, blob = time.monotonic() + FILE_SECONDS, b''
+        with opener(request, timeout=8) as reply:
+            while part := reply.read(1 << 20):
+                blob += part
+                if len(blob) > MAX_ZIP or time.monotonic() > until:
+                    return None
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:
             info = archive.infolist()[0]
             if info.file_size > MAX_CSV:
@@ -88,13 +99,13 @@ def _fetch(stamp, opener=urllib.request.urlopen):
             if len(data) > MAX_CSV:
                 return None
             text = data.decode('utf-8', 'replace')
-    except (OSError, urllib.error.URLError, zipfile.BadZipFile, IndexError, RuntimeError):
+    except (OSError, urllib.error.URLError, zipfile.BadZipFile, zlib.error, http.client.HTTPException, EOFError, ValueError, IndexError, RuntimeError):
         return None
     rows, readable = [], 0
     for line in text.split('\n'):
         cells = line.split('\t')
         readable += len(cells) >= 27
-        if len(cells) < 27 or 'srclc:kor' not in cells[25]:
+        if len(cells) < 27 or not (us.outlet_en(cells[3]) if english else 'srclc:kor' in cells[25]):
             continue
         title = re.search(r'<PAGE_TITLE>(.*?)</PAGE_TITLE>', cells[26])
         if title:
@@ -103,12 +114,16 @@ def _fetch(stamp, opener=urllib.request.urlopen):
     return rows if readable else None   # an empty or reshaped file is a failure, not a quiet quarter hour
 
 
+def _fetch_english(stamp):
+    return _fetch(stamp, english=True)
+
+
 def outlet(host):
     host = str(host).lower().removeprefix('www.')
     return next((key for key in OUTLETS if host == key or host.endswith('.' + key)), None)
 
 
-def collect(start, end, cache, fetch=_fetch, workers=4):
+def collect(start, end, cache, fetch=_fetch, workers=4, keep=outlet):
     """Rows seen in [start, end]. Each file is downloaded once; only allowed outlets are kept in the cache."""
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
@@ -124,14 +139,22 @@ def collect(start, end, cache, fetch=_fetch, workers=4):
         stamps.append(first)
         first += STEP
 
+    until, lost = time.monotonic() + COLLECT_SECONDS, []
+
     def one(stamp):
         path = cache / f'{stamp:%Y%m%d%H%M}.json'
-        if path.exists():
-            return json.loads(path.read_text('utf-8'))
-        rows = fetch(stamp)
+        try:
+            saved = json.loads(path.read_text('utf-8'))
+            if isinstance(saved, list) and all(isinstance(row, dict) and all(isinstance(row.get(key), str) for key in ('seen', 'host', 'url', 'title')) for row in saved):
+                return saved
+        except (OSError, ValueError):
+            pass   # not there yet, or a broken copy: download it again
+        # Past the time limit, or when a quarter is already missing (the caller drops the lot), stop asking.
+        rows = None if time.monotonic() > until or len(lost) * 4 > len(stamps) else fetch(stamp)
         if rows is None:
+            lost.append(stamp)
             return None
-        rows = [row for row in rows if outlet(row['host'])]
+        rows = [row for row in rows if keep(row['host'])]
         temporary = path.with_suffix('.tmp')
         temporary.write_text(json.dumps(rows, ensure_ascii=False), 'utf-8')
         temporary.replace(path)
@@ -331,9 +354,189 @@ def cause(rows, market, sign, minimum=MIN_OUTLETS):
     return out
 
 
+# Stocks in the news. The headline is written here from facts the titles agree on (which company, how far it moved, the
+# reason or the event); a newsroom's own headline is never copied. Large listed companies only: a small stock that jumped
+# today is exactly what this app must not point at.
+# (public name, market, pattern)
+COMPANIES = (
+    ('삼성전자', 'KR', r'삼성전자(?!서비스)|삼전(?=[·ㆍ\s,닉]|$)'), ('SK하이닉스', 'KR', r'하이닉스|삼전닉스|(?<=[·ㆍ])(?:닉스|하닉)'), ('현대차', 'KR', r'현대차(?!증권)'),
+    ('기아', 'KR', r'(?<![가-힣])기아(?=[,·ㆍ\s은는가…⋯]|$)'), ('LG에너지솔루션', 'KR', r'LG에너지솔루션|LG엔솔'), ('삼성SDI', 'KR', r'삼성SDI'),
+    ('삼성바이오로직스', 'KR', r'삼성바이오로직스|삼바(?=[,\s])'), ('셀트리온', 'KR', r'셀트리온'), ('알테오젠', 'KR', r'알테오젠'),
+    ('한화에어로스페이스', 'KR', r'한화에어로'), ('한화오션', 'KR', r'한화오션'), ('한화시스템', 'KR', r'한화시스템'), ('현대로템', 'KR', r'현대로템'),
+    ('HD현대중공업', 'KR', r'HD현대중공업'), ('HD한국조선해양', 'KR', r'HD한국조선해양'), ('삼성중공업', 'KR', r'삼성중공업|삼성重'),
+    ('두산에너빌리티', 'KR', r'두산에너빌리티|두산에너빌'), ('네이버', 'KR', r'(?:네이버|NAVER)(?!클라우드|웹툰|페이)'), ('카카오', 'KR', r'카카오(?!뱅크|페이|게임|모빌|엔터|톡|T)'),
+    ('카카오뱅크', 'KR', r'카카오뱅크'), ('LG전자', 'KR', r'LG전자'), ('LG화학', 'KR', r'LG화학'), ('삼성전기', 'KR', r'삼성전기'), ('LG이노텍', 'KR', r'LG이노텍'),
+    ('포스코홀딩스', 'KR', r'포스코홀딩스|POSCO홀딩스'), ('포스코퓨처엠', 'KR', r'포스코퓨처엠'), ('에코프로', 'KR', r'에코프로(?!비엠|머티)'), ('에코프로비엠', 'KR', r'에코프로비엠'),
+    ('SK이노베이션', 'KR', r'SK이노베이션|SK이노'), ('SK텔레콤', 'KR', r'SK텔레콤|SKT'), ('KT', 'KR', r'(?<![A-Z])KT(?![A-Z&]|\s?위즈|스카이|알파|클라우드|SAT)'), ('한국전력', 'KR', r'한국전력|한전(?![가-힣])'),
+    ('KB금융', 'KR', r'KB금융'), ('신한지주', 'KR', r'신한(?:지주|금융)'), ('고려아연', 'KR', r'고려아연'), ('크래프톤', 'KR', r'크래프톤'), ('하이브', 'KR', r'하이브(?!리드|로)'),
+    ('한미반도체', 'KR', r'한미반도체'), ('대한항공', 'KR', r'대한항공'), ('삼성물산', 'KR', r'삼성물산'), ('GS건설', 'KR', r'GS건설'), ('현대건설', 'KR', r'현대건설'), ('LIG D&A', 'KR', r'LIG\s?D&A|LIG넥스원'),
+    ('아모레퍼시픽', 'KR', r'아모레퍼시픽'), ('삼양식품', 'KR', r'삼양식품'), ('HMM', 'KR', r'HMM'),
+    ('엔비디아', 'US', r'엔비디아'), ('테슬라', 'US', r'테슬라'), ('애플', 'US', r'애플(?!비|워치|코리아|뮤직|페이)'), ('마이크로소프트', 'US', r'마이크로소프트|(?<![A-Z])MS(?![A-Z])'),
+    ('구글(알파벳)', 'US', r'구글|알파벳'), ('아마존', 'US', r'아마존'), ('메타', 'US', r'(?<![가-힣])메타(?=[,·ㆍ\s…⋯]|$)'), ('마이크론', 'US', r'마이크론'), ('브로드컴', 'US', r'브로드컴'),
+    ('AMD', 'US', r'(?<![A-Z])AMD(?![A-Z])'), ('인텔', 'US', r'인텔(?!리)'), ('오라클', 'US', r'오라클'), ('팔란티어', 'US', r'팔란티어'), ('TSMC', 'US', r'TSMC'), ('넷플릭스', 'US', r'넷플릭스'),
+    ('나이키', 'US', r'나이키'), ('쿠팡', 'US', r'쿠팡(?!플레이|이츠)'),
+)
+COMPANIES = tuple((name, market, re.compile(pattern)) for name, market, pattern in COMPANIES)
+MOVE_UP = r'급등|폭등|강세|상승(?!률|세\s?꺾)|오름세|신고가|껑충|불기둥|↑'
+MOVE_DOWN = r'급락|폭락|약세|하락|내림세|신저가|털썩|↓'
+SHARE = re.compile(r'특징주|종목\s?NOW|주가|장\s?초반|장중|신고가|신저가|강세|약세|급등|급락|폭등|폭락|[↑↓]')
+# "판매 20% 급감", "영업이익 상승", "목표가": a number that is not today's share price.
+NOT_SHARE = re.compile(r'판매|점유율|매출|영업익|영업이익|순이익|수출(?!통제)|가격|요금|거래액|생산|전망|목표가|내년|올해|지난해|작년|지난달|[1-4]분기|상반기|하반기|\d+월|최근|한\s?달|일주일|이번\s?주|지난주|ETF|채권|회고|결산|왜\s?안|땐|때|고점|프리\s?마켓|애프터\s?마켓|개장\s?전|야간서|레버리지|ELS|ETN|시총|전날')
+# Events, by wording that several newsrooms share. (public wording, tone, pattern)
+EVENTS = (
+    ('압수수색', -1, r'압수수색'), ('파업', -1, r'파업(?!\s?(?:철회|유보))'), ('리콜', -1, r'리콜'), ('유상증자', -1, r'유상증자|유증'),
+    ('해킹·정보 유출', -1, r'해킹|정보\s?유출'), ('과징금', -1, r'과징금'), ('자사주 매입·소각', 1, r'자사주[^…⋯,]{0,10}(?:매입|소각)'),
+    ('공급 계약', 1, r'공급\s?계약|공급계약'), ('수주', 1, r'수주(?!전|\s?실패|\s?불발)'), ('기술수출', 1, r'기술\s?수출|기술이전'), ('양산·출하 시작', 1, r'양산[^…⋯,]{0,6}(?:출하|시작|돌입)|첫\s?출하'),
+    ('판매 감소', -1, r'판매[^…⋯·,]{0,10}(?:감소|급감|↓|뒷걸음)'), ('판매 증가', 1, r'판매[^…⋯·,]{0,10}(?:증가|급증|↑|신기록|최대)'),
+    ('인수 추진', 0, r'인수(?!위|인계|기)'), ('합병', 0, r'합병'), ('회사 분할', 0, r'물적\s?분할|인적\s?분할'), ('공개매수', 0, r'공개\s?매수'), ('전기요금 동결', -1, r'전기요금[^…⋯,]{0,8}동결'),
+    ('협력', 0, r'협력|맞손|손\s?잡|업무협약|MOU|동맹'),
+)
+EVENTS = tuple((label, tone, re.compile(pattern)) for label, tone, pattern in EVENTS)
+PARTNERS = (('오픈AI', re.compile('오픈AI')), ('앤트로픽', re.compile('앤트로픽')), ('현대글로비스', re.compile('현대글로비스')), ('SK온', re.compile('SK온')))
+WHY_CUT = re.compile(r'코스피|코스닥|증시|외국인|기관|개인|투자자|특징주|장\s?초반|장중|주가|하루|거래일|만에|동반|나란히|[?!]|\d+%|' + MOVE_UP + '|' + MOVE_DOWN)
+# What a reason must sound like for a rise and for a fall. Anything else is left out rather than guessed.
+WHY_SIDE = {1: re.compile(r'(?:훈풍|호재|기대감?|호실적|수주|공급\s?계약|증액|완화|협력|타결|통과|출시|상향|복귀|개선|흑자|배당|소각)$'),
+            -1: re.compile(r'(?:우려|쇼크|충격|악재|부담|공포|리스크|불안|규제|통제|여파|부진|둔화|하향|적자|과징금|중단)$')}
+PRIVATE = re.compile(r'불륜|사생활|이혼|스캔들|성추|사망|투신|눈물')   # a person's private life is not a market reason here
+SETTLED = re.compile(r'털었|털고|검거|재개|정상화|복구|불복|소송|손배|패소|승소|정지|철회|취소|무산|부인|사실\s?없|잔고|누적|돌파|반사이익|예방|방지|대책|청약률|전망|기대|추진설')
+MAX_STOCKS = 4   # for each market
+
+
+def _why(text, sign):
+    """The reason a title gives for a share price move, in a public wording, or None."""
+    body = argument(text)
+    if PRIVATE.search(body):
+        return None
+    for _, side, label, pattern in THEMES:
+        if side == sign and label not in ('미국 기술주 약세', '미국 증시 강세') and pattern.search(body):
+            return label
+    options = []
+    for piece in re.split(r'[…⋯]{1,3}\s?|\.{2,3}|,\s', body):
+        for chunk in re.split(r'[ㆍ·]', re.split(r'(?<=\S)(?:에도|에|로|으로|속)(?=\s)', piece)[0]):
+            chunk = re.sub(r'\s+', ' ', chunk).strip(' ,')
+            if not any(pattern.search(chunk) for _, _, pattern in COMPANIES) and WHY_SIDE[sign].search(chunk) \
+                    and not WHY_CUT.search(chunk) and 4 <= len(chunk) <= 18 and len(chunk.split()) >= 2:
+                options.append(chunk)
+    return _public(options[0]) if options else None
+
+
+def _move(row, text, pattern):
+    """(sign, whole percent or None) when a title is about today's share price of this company."""
+    if not SHARE.search(row['title']) or NOT_SHARE.search(text):
+        return None
+    hit = pattern.search(text)
+    head = re.match(r'([^\s,…⋯]{2,14}),', text)
+    if head and not pattern.search(head[1]) and not INDEX['KR'].search(head[1]) and not INDEX['US'].search(head[1]):
+        return None   # "휴림로봇, 삼성전기에 로봇 공급…23% 급등" is about the first company
+    after = re.split(r'[…⋯]|\.{2,3}|;', text[hit.start():])[0]
+    first = re.search(MOVE_UP + '|' + MOVE_DOWN, after)
+    if first:   # "A 3%↓·B 5%↑": the next company's move is not A's
+        after = after[:min((first.end() + m.start() for _, _, other in COMPANIES for m in [other.search(after[first.end():])] if m), default=len(after))]
+    up, down = re.search(MOVE_UP, after), re.search(MOVE_DOWN, after)
+    if bool(up) == bool(down):
+        return None
+    move = up or down
+    others = [name for name, _, other in COMPANIES if other is not pattern and other.search(after[len(hit.group()):move.start()])]
+    index = re.search(r'코스피|코스닥|지수|증시|환율|비트코인|ETF|株|주(?=\s)', after[len(hit.group()):move.start()])
+    if index or others and not re.match(r'[·ㆍ]', after[len(hit.group()):]) and hit.group() != '삼전닉스':
+        return None
+    # The number counts only when it is this company's: the first one after the name, with a move word right behind it,
+    # and no other company, index or range on the way.
+    tail = after[len(hit.group()):]
+    size = re.search(r'(?<![~∼～.\-\d])(\d{1,2})(?:\.\d+)?%대?\s?(?:' + MOVE_UP + '|' + MOVE_DOWN + ')', tail)
+    between = tail[:size.start()] if size else ''
+    if size and (re.search(r'\d%|[·ㆍ~∼～]\s?$|코스피|코스닥|지수|증시|나스닥|다우|환율|유가|금리', between)
+                 or any(other.search(between) for _, _, other in COMPANIES)):
+        size = None
+    early = re.search(r'장\s?초반|장중|출발|개장|오전', row['title'])   # an early number is wrong by the close
+    if early or hit.group() == '삼전닉스' or not size or not 1 <= int(size[1]) <= 30:
+        return (1 if up else -1), None
+    return (1 if up else -1), int(size[1])
+
+
+def _event(text, pattern, event, label):
+    """Is this title about this company doing or meeting the event, right now?"""
+    hit, what = pattern.search(text), event.search(text)
+    if not hit or not what or SETTLED.search(text) or re.search(r'배구|야구|농구|축구|KOVO|선발|감독', text):
+        return False
+    if label == '협력':
+        return True
+    first = min((m.start() for _, _, other in COMPANIES for m in [other.search(text)] if m), default=0)
+    # The company named first is the subject; "LG엔솔에 공급 계약" and "A와 B" make it the other side.
+    return hit.start() == first and hit.start() < what.start() and not re.match(r'(?:에|에게|와|과|발)(?=\s)', text[hit.end():]) \
+        and not re.search(r'코스피|코스닥|증시', text[:what.start()])
+
+
+def _with(name):
+    last = name[-1]
+    closed = '가' <= last <= '힣' and (ord(last) - 0xAC00) % 28 or last in 'LMN'
+    return name + ('과' if closed else '와')
+
+
+def stocks_today(rows, limit=2 * MAX_STOCKS):
+    """Large companies in the news with a headline of our own. A price move needs one newsroom that says so in the title;
+    an event needs three."""
+    rows = [(row, tidy(row['title'])) for row in rows if row['url'].startswith('https://')]
+    out = []
+
+    def entry(name, market, headline, tone, found):
+        links, used = [], set()
+        for row in sorted(found, key=lambda row: row['seen'], reverse=True):
+            who = outlet(row['host'])
+            if who not in used:
+                used.add(who)
+                links.append({'outlet': OUTLETS[who], 'url': row['url'].replace(':443/', '/')})
+        return {'name': name, 'market': market, 'headline': headline, 'tone': tone, 'outlets': len(used), 'links': links[:3]}
+
+    for name, market, pattern in COMPANIES:
+        found = [(row, text) for row, text in rows if pattern.search(text)]
+        moves = [(row, text, move) for row, text in found for move in [_move(row, text, pattern)] if move]
+        signs = {move[0] for _, _, move in moves}
+        if len(signs) == 1:   # newsrooms that disagree on the direction say nothing
+            sign = signs.pop()
+            whys = Counter(why for _, text, _ in moves for why in [_why(text, sign)] if why)
+            sizes = sorted(move[1] for _, _, move in moves if move[1])
+            verb = '상승' if sign > 0 else '하락'
+            size = f'{sizes[len(sizes) // 2]}%대 ' if sizes else ''
+            if sizes and sizes[-1] - sizes[0] > 1:
+                size = ''   # different hours of the day: no number rather than a wrong one
+            if whys or size:
+                headline = f'{name} {size}{verb}' + (f', {whys.most_common(1)[0][0]}' if whys else '')
+                out.append(((bool(whys), len({outlet(row["host"]) for row, _, _ in moves})), entry(name, market, headline, sign, [row for row, _, _ in moves])))
+                continue
+        best = None
+        for label, tone, event in EVENTS:
+            hits = [(row, text) for row, text in found if _event(text, pattern, event, label)]
+            count = len({outlet(row['host']) for row, _ in hits})
+            if count >= MIN_OUTLETS and (best is None or count > best[0]):
+                best = count, label, tone, hits
+        if best:
+            count, label, tone, hits = best
+            if label == '협력':
+                mates = Counter(other for _, text in hits for other, _, p in COMPANIES if other != name and p.search(text))
+                mates.update(other for _, text in hits for other, p in PARTNERS if p.search(text))
+                mate = next((other for other, n in mates.most_common(1) if n * 2 > len(hits)), None)
+                if not mate:
+                    continue   # "cooperation" with nobody named says nothing
+                label = f'{_with(mate)} 협력'
+            money = Counter(m for _, text in hits for m in set(re.findall(r'(?:\d[\d,.]*조\s?)?\d[\d,.]*(?:조|억)', text)))
+            if label in ('수주', '공급 계약', '자사주 매입·소각') and money and money.most_common(1)[0][1] >= 2:
+                label = f'{money.most_common(1)[0][0]}원 {label}'
+            out.append(((False, count), entry(name, market, f'{name}, {label}', tone, [row for row, _ in hits])))
+    picked, used = [], []
+    for _, item in sorted(out, key=lambda pair: (-pair[0][0], -pair[0][1], pair[1]['name'])):
+        tail = item['headline'].split(', ', 1)[-1]
+        same = tail.endswith(' 협력') and any(item['links'] == other['links'] for other in picked)   # both sides of one deal
+        if used.count(tail) < 2 and not same:   # one reason must not fill the list
+            used.append(tail)
+            picked.append(item)
+    return picked[:limit]
+
+
 # Public file -------------------------------------------------------------------------------------------------------
 
 QUIET_PCT = 0.5
+STOCK_HOURS = 14
 MARKETS = {
     # market: (index key, public name, local clock, collection start from the session day's 00:00 UTC, length)
     'KR': ('kospi', '코스피', timedelta(hours=9), timedelta(hours=-1, minutes=-30), timedelta(hours=13)),
@@ -376,10 +579,10 @@ def facts(market, signals):
     out = []
     for key, name, style in FACTS[market]:
         signal = signals.get(key) or {}
-        value, pct = signal.get('value'), signal.get('changePct')
+        value, pct, move = signal.get('value'), signal.get('changePct'), signal.get('change')
         if signal.get('status') != 'ok' or not all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in (value, pct)):
             continue
-        text = {'pct': _signed(pct), 'won': f'{value:,.0f}원 ({_signed(pct)})', 'rate': f'{value:.2f}%'}[style]
+        text = {'pct': _signed(pct), 'won': f'{value:,.0f}원 ({_signed(pct)})', 'rate': f'{value:.2f}%' + (f' ({_signed(move)}p)' if isinstance(move, (int, float)) else '')}[style]
         out.append({'label': name, 'text': text})
     return out
 
@@ -436,34 +639,80 @@ def market_block(market, snapshot, now, cache, fetch=_fetch):
             'checkedThrough': end.isoformat().replace('+00:00', 'Z')}
 
 
-def build(snapshot, now, cache, fetch=_fetch):
+def us_stocks(block, now, cache, fetch):
+    """The last US session's stocks from English titles. None when too many files are missing."""
+    if not block:
+        return None
+    day = datetime.fromisoformat(block['session']).replace(tzinfo=ZoneInfo('America/New_York'))
+    start, close = day.replace(hour=9, minute=30).astimezone(UTC), day.replace(hour=16).astimezone(UTC)
+    rows, files = collect(start, min(now, start + timedelta(hours=19)), Path(cache) / 'en', fetch, keep=us.outlet_en)
+    return None if files['missing'] * 4 > files['files'] else us.us_stocks(rows, close.isoformat())
+
+
+def build(snapshot, now, cache, fetch=_fetch, fetch_english=_fetch_english):
     blocks = [market_block(market, snapshot, now, cache, fetch) for market in MARKETS]
+    shown = [block for block in blocks if block]
+    rows, files = collect(now - timedelta(hours=STOCK_HOURS), now, cache, fetch)
+    korean = [] if files['missing'] * 4 > files['files'] else stocks_today(rows, 2 * len(COMPANIES))
+    try:
+        abroad = us_stocks(next((block for block in shown if block['market'] == 'US'), None), now, cache, fetch_english)
+    except Exception as error:   # an extra list must never stop the reasons and the Korean stocks
+        print(f'us stocks: {type(error).__name__}', file=sys.stderr)
+        abroad = None
+    if abroad is None:   # Korean titles stand in only when the English ones could not be read, not when those disagreed
+        abroad = [item for item in korean if item['market'] == 'US']
+    stocks = abroad[:MAX_STOCKS] + [item for item in korean if item['market'] == 'KR'][:MAX_STOCKS]
     result = {'schema': SCHEMA, 'generatedAt': now.astimezone(UTC).isoformat().replace('+00:00', 'Z'),
               'source': {'name': 'The GDELT Project', 'url': 'https://www.gdeltproject.org/'},
-              'markets': [block for block in blocks if block], 'next': upcoming(snapshot, now)}
+              'markets': shown, 'stocks': stocks, 'next': upcoming(snapshot, now)}
     check(result)
     return result
 
 
+def _check_links(links):
+    for link in links:
+        host = urllib.parse.urlsplit(link['url'])
+        english = link.get('lang') == 'en'   # the app marks these as English articles
+        known = us.OUTLETS_EN.get(us.outlet_en(host.hostname or '')) if english else OUTLETS.get(outlet(host.hostname or ''))
+        if set(link) - {'lang'} != {'outlet', 'url'} or ('lang' in link) != english or host.scheme != 'https' or host.username or host.password \
+                or known != link['outlet']:
+            raise ValueError('market news link')
+
+
 def check(result):
     """Refuse to publish anything outside the agreed shape: no headline, no body, https links to known outlets only."""
-    if set(result) != {'schema', 'generatedAt', 'source', 'markets', 'next'} or result['schema'] != SCHEMA or not result['markets']:
+    if set(result) != {'schema', 'generatedAt', 'source', 'markets', 'stocks', 'next'} or result['schema'] != SCHEMA or not result['markets']:
         raise ValueError('market news shape')
+    if len({block['market'] for block in result['markets']}) != len(result['markets']):
+        raise ValueError('market news twice')
     for block in result['markets']:
         if set(block) != {'market', 'index', 'session', 'changePct', 'kind', 'summary', 'causes', 'facts', 'reports', 'outlets',
                           'checkedThrough'} or block['market'] not in MARKETS or block['kind'] not in ('reason', 'flow', None):
             raise ValueError('market news block')
+        words = {summary(block['kind'], block['causes'], sign, pct, block['market'], early) for sign in (1, -1) for pct in (0, 9) for early in (True, False)}
+        if block['summary'] not in words or any(set(fact) != {'label', 'text'} or fact['label'] not in {name for _, name, _ in FACTS[block['market']]}
+                                                or not re.fullmatch(r'[-+−\d.,%원p() ]{1,40}', fact['text']) for fact in block['facts']):
+            raise ValueError('market news words')
         if bool(block['causes']) != bool(block['kind']) or len(block['causes']) > 2:
             raise ValueError('market news causes')
         for item in block['causes']:
             if set(item) != {'label', 'outlets', 'links'} or not 2 <= len(item['label']) <= 26 \
                     or item['outlets'] < MIN_OUTLETS or not 1 <= len(item['links']) <= 3:
                 raise ValueError('market news cause')
-            for link in item['links']:
-                host = urllib.parse.urlsplit(link['url'])
-                if set(link) != {'outlet', 'url'} or host.scheme != 'https' or host.username or host.password \
-                        or OUTLETS.get(outlet(host.hostname or '')) != link['outlet']:
-                    raise ValueError('market news link')
+            _check_links(item['links'])
+    markets = {name: market for name, market, _ in COMPANIES} | {name: 'US' for name, _ in us.US_COMPANIES}
+    if any(sum(item['market'] == side for item in result['stocks']) > MAX_STOCKS for side in ('KR', 'US')) or len({item['name'] for item in result['stocks']}) != len(result['stocks']):
+        raise ValueError('market news stocks')
+    for item in result['stocks']:
+        if set(item) - {'note'} != {'name', 'market', 'headline', 'tone', 'outlets', 'links'} or not 1 <= len(item.get('note', '-')) <= 60 or markets.get(item['name']) != item['market'] \
+                or not item['headline'].startswith(item['name']) or not len(item['name']) < len(item['headline']) <= 48 \
+                or type(item['tone']) is not int or item['tone'] not in (-1, 0, 1) or not 1 <= len(item['links']) <= 3 or item['outlets'] < len(item['links']):
+            raise ValueError('market news stock')
+        _check_links(item['links'])
+        english = [link.get('lang') == 'en' for link in item['links']]
+        if any(english) != all(english) or ('note' in item) != any(english) or (any(english) and not us.ours(item)) \
+                or re.search(r' (상승|하락)(?:,|$)', item['headline']) and item['tone'] != (1 if re.search(r' 상승(?:,|$)', item['headline']) else -1):
+            raise ValueError('market news stock words')
 
 
 def main():
