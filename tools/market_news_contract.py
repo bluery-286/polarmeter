@@ -18,6 +18,52 @@ def rows(*titles, hosts=HOSTS):
              'seen': f'2026-12-22T0{i % 9}:00:00+00:00'} for i, title in enumerate(titles)]
 
 
+def prices_contract(mn):
+    """The number and the direction of a Korean stock come from the regular session, never from a title."""
+    mp = mn.price
+
+    def quotes(naver, yahoo):   # naver: day -> (price, change, low, high); yahoo: day -> close
+        stamp = lambda day: datetime.fromisoformat(day + 'T00:00:00+00:00').timestamp()
+        return ([{'localTradedAt': day, 'closePrice': f'{p:,}', 'compareToPreviousClosePrice': f'{c:,}', 'lowPrice': f'{lo:,}', 'highPrice': f'{hi:,}'}
+                 for day, (p, c, lo, hi) in naver.items()],
+                {'chart': {'result': [{'timestamp': [stamp(day) for day in yahoo], 'indicators': {'quote': [{'close': list(yahoo.values())}]}}]}})
+    # SK hynix, 2026-12-23: +0.42% with after-hours trading, -0.42% at the close.
+    found = mp.moves(*quotes({'2026-12-23': (1187000, 5000, 1172000, 1215000), '2026-12-22': (1170000, -77000, 1170000, 1242000)},
+                             {'2026-12-22': 1182000.0, '2026-12-23': 1177000.0}))
+    assert round(found['2026-12-23'], 2) == -0.42 and round(found['2026-12-22'], 2) == -5.21, found
+    assert mp.moves(*quotes({'2026-12-23': (100, 5, 90, 110)}, {})) == {'2026-12-23': None}, 'a day without the regular price has no number'
+    assert mp.moves(*quotes({'2026-12-23': (100, 5, 90, 110)}, {'2026-12-23': 120.0}))['2026-12-23'] is None, 'a price outside the day is refused'
+    assert mp.moves(*quotes({'2026-12-23': (100, 5, 90, 110)}, {'2026-12-23': None}))['2026-12-23'] is None
+    assert mp.official_moves(['삼성전자', '모르는 회사'], lambda url: 1 / 0) == {}, 'unreadable quotes never raise'
+    assert set(mp.CODES) == {name for name, market, _ in mn.COMPANIES if market == 'KR'} and mp.KOSDAQ < set(mp.CODES)
+    days = ['2026-12-21', '2026-12-22']
+    assert mp.session_of('2026-12-21T23:59:00+00:00', days) == '2026-12-21' and mp.session_of('2026-12-22T00:00:00+00:00', days) == '2026-12-22'
+    assert mp.session_of('2026-12-20T00:00:00+00:00', days) is None
+    assert mp.session_of('2026-12-22T00:00:00+00:00', days[:1]) is None and mp.session_of('2026-12-21T23:59:00+00:00', days[:1]) == '2026-12-21', 'late quotes'
+    assert mp.session_of('2026-12-19T03:00:00+00:00', ['2026-12-18']) == '2026-12-18', 'a Saturday report is about Friday'
+    twice = quotes({'2026-12-23': (100, 5, 90, 110)}, {'2026-12-23': 100.0})
+    twice[1]['chart']['result'][0]['timestamp'] *= 2
+    twice[1]['chart']['result'][0]['indicators']['quote'][0]['close'].append(None)
+    assert mp.moves(*twice)['2026-12-23'] is not None
+
+    def lines(moves, *titles):
+        return [item['headline'] for item in mn.stocks_today(rows(*titles), official=moves)]
+    hynix = '[특징주] SK하이닉스, 메모리 업황 개선 기대에 2%대 상승'
+    assert lines({}, hynix) == [], 'no official price, no line'
+    assert lines({'SK하이닉스': {'2026-12-22': None}}, hynix) == []
+    assert lines({'SK하이닉스': {'2026-12-22': -0.42}}, hynix) == [] and lines({'SK하이닉스': {'2026-12-22': -2.0}}, hynix) == [], 'the title went the other way'
+    assert lines({'SK하이닉스': {'2026-12-22': 0.3}}, hynix) == [], 'hardly moved'
+    assert lines({'SK하이닉스': {'2026-12-22': 1.26}}, hynix) == ['SK하이닉스 1.3% 상승, 메모리 업황 개선 기대']
+    assert lines({'SK하이닉스': {'2026-12-21': 5.0}}, hynix) == [], 'after the open yesterday\'s number is not today\'s'
+    early = [{**row, 'seen': '2026-12-21T23:59:00+00:00'} for row in rows(hynix)]
+    assert [item['headline'] for item in mn.stocks_today(early, official={'SK하이닉스': {'2026-12-21': 5.0}})] == ['SK하이닉스 5.0% 상승, 메모리 업황 개선 기대']
+    late = early + [{**row, 'seen': '2026-12-22T00:30:00+00:00', 'url': row['url'] + '9'} for row in rows(hynix)]
+    assert mn.stocks_today(late, official={'SK하이닉스': {'2026-12-21': 5.0}}) == [], 'a newer report without its quote does not fall back to yesterday'
+    rally = "현대차 주가, 20% '불기둥'"
+    assert lines({'현대차': {'2026-12-22': 0.64}}, rally) == [], 'yesterday and today added up by a title'
+    assert lines({'현대차': {'2026-12-22': 8.55}}, rally) == ['현대차 8.6% 상승'] and lines({'현대차': {'2026-12-22': 2.9}}, rally) == [], 'without a reason only a large move'
+
+
 def snapshot(pct=-2.21):
     def signal(value, change):
         return {'status': 'ok', 'value': value, 'changePct': change, 'dataAsOf': '2026-12-22T06:30:00Z'}
@@ -34,6 +80,8 @@ def refused(result):
 
 
 def main():
+    prices_contract(mn)
+    mn.price.official_moves = lambda names: {}   # no test below reads the network
     day = rows('코스피, 美 반도체 수출규제에 2% 하락', '美 반도체 수출통제 우려에…코스피 하락 마감', '반도체 수출 통제 쇼크, 코스피 급락')
     found = mn.cause(day, 'KR', -1)
     assert found['kind'] == 'reason' and found['causes'][0]['label'] == '미국의 반도체 수출통제', found
@@ -104,11 +152,12 @@ def main():
             change(broken)
             assert refused(broken)
         chips = rows(*['美 반도체 수출통제법 하원 통과'] * 5)
-        result['stocks'] = mn.stocks_today(rows('[특징주] 한화에어로, 국방비 증액 기대에 4%대 강세', *['한화오션, 삼성중공업 기술 유출 의혹에 압수수색'] * 3))
+        result['stocks'] = mn.stocks_today(rows('[특징주] 한화에어로, 국방비 증액 기대에 4%대 강세', *['한화오션, 삼성중공업 기술 유출 의혹에 압수수색'] * 3),
+                                            official={'한화에어로스페이스': {'2026-12-22': 5.26}})
         assert [(item['headline'], item['tone'], item['outlets']) for item in result['stocks']] == \
-            [('한화에어로스페이스 4%대 상승, 국방비 증액 기대', 1, 1), ('한화오션, 압수수색', -1, 3)], result['stocks']
+            [('한화에어로스페이스 5.3% 상승, 국방비 증액 기대', 1, 1), ('한화오션, 압수수색', -1, 3)], result['stocks']
         assert not refused(result)
-        for change in (lambda t: t.update(name='모르는 회사'), lambda t: t.update(headline='기사 제목 그대로'), lambda t: t.update(tone=2),
+        for change in (lambda t: t.update(name='모르는 회사'), lambda t: t.update(headline='기사 제목 그대로'), lambda t: t.update(headline='한화에어로스페이스 4%대 상승'), lambda t: t.update(tone=2),
                        lambda t: t.update(outlets=0), lambda t: t['links'][0].update(url='https://evil.example/1')):
             broken = copy.deepcopy(result)
             change(broken['stocks'][0])

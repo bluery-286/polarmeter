@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import market_news_price as price
 import market_news_us as us
 
 SCHEMA = 'polarmeter-market-news-v1'
@@ -400,6 +401,8 @@ WHY_SIDE = {1: re.compile(r'(?:훈풍|호재|기대감?|호실적|수주|공급\
 PRIVATE = re.compile(r'불륜|사생활|이혼|스캔들|성추|사망|투신|눈물')   # a person's private life is not a market reason here
 SETTLED = re.compile(r'털었|털고|검거|재개|정상화|복구|불복|소송|손배|패소|승소|정지|철회|취소|무산|부인|기각|각하|무혐의|불기소|불송치|사실\s?없|잔고|누적|돌파|반사이익|예방|방지|대책|청약률|전망|기대|추진설')
 MAX_STOCKS = 4   # for each market
+SMALL_PCT = 0.5    # a stock that hardly moved is no news, whatever a title said during the day
+ALONE_PCT = 3.0    # without a reason, only a large move is worth a line
 
 
 def _why(text, sign):
@@ -495,9 +498,31 @@ def _with(name):
     return name + ('과' if closed else '와')
 
 
-def stocks_today(rows, limit=2 * MAX_STOCKS):
-    """Large companies in the news with a headline of our own. A price move needs one newsroom that says so in the title;
-    an event needs three."""
+def korean_moves(rows):
+    """Names of the Korean companies whose share price a title talks about."""
+    texts = [(row, tidy(row['title'])) for row in rows if row['url'].startswith('https://')]
+    return [name for name, market, pattern in COMPANIES if market == 'KR'
+            and any(pattern.search(text) and _move(row, text, pattern) for row, text in texts)]
+
+
+def _official(moves, days):
+    """(percent, the reports that fit it) for the session the newest report is about, or None. Titles say what moved a
+    stock; how far and which way comes from the official prices, because a title's number is only that hour's."""
+    dated = [(price.session_of(move[0]['seen'], days), move) for move in moves]
+    session = max(dated, key=lambda pair: pair[1][0]['seen'], default=(None, None))[0]   # None: today's quote is late, and yesterday's must not stand in
+    percent = days.get(session)
+    if percent is None or abs(percent) < SMALL_PCT:
+        return None
+    sign = 1 if percent > 0 else -1
+    told = [move for day, move in dated if day == session]
+    agree = [move for move in told if move[2][0] == sign]
+    return (percent, agree) if len(agree) * 2 > len(told) else None
+
+
+def stocks_today(rows, limit=2 * MAX_STOCKS, official=None):
+    """Large companies in the news with a headline of our own. A price move needs one newsroom that says so in the title,
+    and for a Korean company the official price as well ({name: {day: percent}}); an event needs three."""
+    official = official or {}
     rows = [(row, tidy(row['title'])) for row in rows if row['url'].startswith('https://')]
     out = []
 
@@ -513,6 +538,17 @@ def stocks_today(rows, limit=2 * MAX_STOCKS):
     for name, market, pattern in COMPANIES:
         found = [(row, text) for row, text in rows if pattern.search(text)]
         moves = [(row, text, move) for row, text in found for move in [_move(row, text, pattern)] if move]
+        if market == 'KR':
+            known = _official(moves, official.get(name) or {})
+            if known:
+                percent, moves = known
+                sign = 1 if percent > 0 else -1
+                whys = Counter(why for _, text, _ in moves for why in [_why(text, sign)] if why)
+                if whys or abs(percent) >= ALONE_PCT:
+                    headline = f"{name} {abs(percent):.1f}% {'상승' if sign > 0 else '하락'}" + (f', {whys.most_common(1)[0][0]}' if whys else '')
+                    out.append(((bool(whys), len({outlet(row['host']) for row, _, _ in moves})), entry(name, market, headline, sign, [row for row, _, _ in moves])))
+                    continue
+            moves = []
         signs = {move[0] for _, _, move in moves}
         if len(signs) == 1:   # newsrooms that disagree on the direction say nothing
             sign = signs.pop()
@@ -683,11 +719,11 @@ def us_stocks(session, now, cache, fetch):
     return None if files['missing'] * 4 > files['files'] else us.us_stocks(rows, close.isoformat())
 
 
-def build(snapshot, now, cache, fetch=_fetch, fetch_english=_fetch_english):
+def build(snapshot, now, cache, fetch=_fetch, fetch_english=_fetch_english, prices=None):
     blocks = [market_block(market, snapshot, now, cache, fetch) for market in MARKETS]
     shown = [block for block in blocks if block]
     rows, files = collect(now - timedelta(hours=STOCK_HOURS), now, cache, fetch)
-    korean = [] if files['missing'] * 4 > files['files'] else stocks_today(rows, 2 * len(COMPANIES))
+    korean = [] if files['missing'] * 4 > files['files'] else stocks_today(rows, 2 * len(COMPANIES), (prices or price.official_moves)(korean_moves(rows)))
     try:
         abroad = us_stocks(session_of('US', snapshot, now), now, cache, fetch_english)   # the English files do not need the Korean ones
     except Exception as error:   # an extra list must never stop the reasons and the Korean stocks
@@ -747,6 +783,9 @@ def check(result):
         if any(english) != all(english) or ('note' in item) != any(english) or (any(english) and not us.ours(item)) \
                 or re.search(r' (상승|하락)(?:,|$)', item['headline']) and item['tone'] != (1 if re.search(r' 상승(?:,|$)', item['headline']) else -1):
             raise ValueError('market news stock words')
+        if item['market'] == 'KR' and re.search(r' (상승|하락)(?:,|$)', item['headline']) \
+                and not re.match(re.escape(item['name']) + r' \d{1,2}\.\d% (?:상승|하락)(?:, |$)', item['headline']):
+            raise ValueError('market news stock price')
 
 
 def main():
