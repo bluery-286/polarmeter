@@ -1,5 +1,6 @@
 """Checks for market_news.py. No network."""
 import copy
+import http.client
 import io
 import json
 import tempfile
@@ -102,6 +103,93 @@ def main():
             broken = copy.deepcopy(result)
             change(broken)
             assert refused(broken)
+        chips = rows(*['美 반도체 수출통제법 하원 통과'] * 5)
+        result['stocks'] = mn.stocks_today(rows('[특징주] 한화에어로, 국방비 증액 기대에 4%대 강세', *['한화오션, 삼성중공업 기술 유출 의혹에 압수수색'] * 3))
+        assert [(item['headline'], item['tone'], item['outlets']) for item in result['stocks']] == \
+            [('한화에어로스페이스 4%대 상승, 국방비 증액 기대', 1, 1), ('한화오션, 압수수색', -1, 3)], result['stocks']
+        assert not refused(result)
+        for change in (lambda t: t.update(name='모르는 회사'), lambda t: t.update(headline='기사 제목 그대로'), lambda t: t.update(tone=2),
+                       lambda t: t.update(outlets=0), lambda t: t['links'][0].update(url='https://evil.example/1')):
+            broken = copy.deepcopy(result)
+            change(broken['stocks'][0])
+            assert refused(broken)
+
+    def lines(*titles):
+        return [item['headline'] for item in mn.stocks_today(rows(*titles))]
+    assert lines('엔비디아 3%↓·AMD 5%↑…엇갈린 AI주') == ['AMD 5%대 상승', '엔비디아 3%대 하락'], 'a number belongs to the company right before it'
+    assert lines('삼전닉스, 장 초반 7∼9% 하락세') == [], 'a range names no number, and a bare fall says too little'
+    assert lines('[특징주] 휴림로봇, 삼성전기 로봇 공급 계약 체결에 23% 급등') == [], 'the move belongs to the company named first'
+    assert lines('[특징주] SK하이닉스 6% 급락', '[특징주] SK하이닉스 9% 급락') == [], 'numbers that differ are not shown'
+    assert lines('현대차, 유럽 판매 20% 급감', '삼성전자 목표가 상향에 강세 전망') == [], 'sales and forecasts are not today\'s share price'
+    assert lines('한화오션 압수수색', '한화오션 압수수색') == [], 'an event needs three outlets'
+    assert lines(*['마이크론 파업 예고, 삼성전자 반사이익'] * 3) == [], 'the other company does not get the event'
+    assert lines('[특징주] 엔비디아 4% 하락, 불륜 파문 충격') == ['엔비디아 4%대 하락'], 'private life is never a reason'
+    import market_news_us as mu
+
+    def english(*titles, seen='2026-12-21T21:30:00+00:00'):
+        hosts = ('www.cnbc.com', 'www.fool.com', 'www.investors.com', 'seekingalpha.com')
+        found = mu.us_stocks([{'seen': seen, 'host': hosts[i % 4], 'url': f'https://{hosts[i % 4]}/{i}', 'title': title} for i, title in enumerate(titles)],
+                             '2026-12-21T21:00:00+00:00')
+        return [item['headline'] for item in found]
+    assert english('Stock Market Today, Dec. 4: Nvidia Stock Sinks 8% as SEC Filing Fears Spark a Sell-Off', 'Nvidia shares plunge 8% on report quarterly filing will be further delayed') \
+        == ['엔비디아 8%대 하락, 분기 보고서 제출 지연']
+    assert english('Dow Rises As Nvidia Stock Falls', 'Nvidia Stock Slumps') == ['엔비디아 하락'], 'the move next to the name, not the index'
+    assert english('Micron Stock Jumps', 'Micron Stock Drops') == [], 'no line when newsrooms disagree'
+    assert english('Micron Stock Jumps') == [], 'one newsroom without a reason is not enough'
+    assert english('Why Is Tesla Stock Down 40% This Year?', 'Tesla Stock Fell 50% in 10 Weeks', 'Tesla shares rise in premarket', 'Could Tesla Stock Jump?') == [], 'not today'
+    assert english('Broadcom AI chip revenue hit $22.3 billion, up 245%', 'Oracle Q2 Profit Falls 19%', 'Oracle Q2 Profit Falls 19%') == [], 'revenue is not a share price'
+    assert english('Sandisk Surges 12% on Micron Rally After Apple Memory Deal', 'Sandisk Stock Surges') == ['샌디스크 12%대 상승'], 'the deal belongs to Micron'
+    deal = ('Micron Stock Jumps On $8.5 Billion Apple Supply Deal', 'Micron Stock Rises')
+    assert english(*deal) == ['마이크론 상승, 애플과 계약'] and english(deal[0]) == [], 'one newsroom is never enough'
+    # Chris, 2026-12-23: titles that name a company next to a move word but are not its share price that day.
+    for wrong in ('Nvidia gains fade in afternoon trading', 'Tesla stock rally stalls', 'Apple drops support for older Macs', 'Google loses EU antitrust appeal', 'Nvidia up next for earnings',
+                  'Apple gains users on iOS upgrade', 'Overnight Trading: Nvidia Jumps 4%', "This Week's Losers: Tesla Drops 10%", 'Analysts Predict Apple Falls 15%',
+                  'Nvidia falls 8% in extended trading after earnings', 'Tesla stock down 30% YTD', 'Why Sandisk Stock Dropped -- Then Popped -- on Friday',
+                  'Nvidia Rallies 3%, Closes Lower', 'Nvidia Shares Fall 5% in Five Days', 'Nvidia Shares Rise 5% Intraday', 'Nvidia Rallies 3%, Erases Gains', 'Nvidia Jumps 3%, Reverses Course', 'Nvidia Stock Loses Steam as AI Rally Cools', 'Apple Stock Up Next for Earnings', 'Q3 Earnings at Apple Jump 15%',
+                  'Nvidia Stock Drops 10% for the Week', 'Apple Stock Is Down 15% From Its High', 'Meta Drops 1,000 Contractors', 'Netflix Drops 2 Shows'):
+        assert english(wrong, wrong) == [], wrong
+    for title, line in (('Intel falls after cutting dividend', '인텔 하락'), ('Nvidia rises on CPI release', '엔비디아 상승'), ('Apple gains on iOS upgrade', '애플 상승'),
+                        ('Tesla rises on SpaceX merger talks', '테슬라 상승'), ('AMD falls as Intel reports weak earnings', 'AMD 하락'), ('AMD falls as Rivian reports weak earnings', 'AMD 하락'),
+                        ('AMD rises as Nvidia signs AI deal with OpenAI', 'AMD 상승'), ('Intel rises as Broadcom deal talks collapse', '인텔 상승'),
+                        ('Apple rises despite halting buyback', '애플 상승'), ('Tesla rises after EU denies approval', '테슬라 상승'),
+                        ('Nvidia Falls After Super Micro Delays 10-Q Filing', '엔비디아 하락'), ('Tesla Falls After Rivian Lockup Expiration', '테슬라 하락'), ('AMD Drops After Weak Earnings From Intel', 'AMD 하락'), ('AMD Falls as Weak Earnings Hit Intel', 'AMD 하락'),
+                        ('Nvidia Falls After Goldman Downgrades AMD', '엔비디아 하락'), ('Intel Rises on Report of Apple Deal', '인텔 상승'),
+                        ('Nvidia Rises on Apple Deal With OpenAI', '엔비디아 상승'), ('Nvidia Falls as China Lifts Export Curbs', '엔비디아 하락'),
+                        ('Nvidia Rises on Strong Memory Chip Earnings', '엔비디아 상승'), ('Tesla Falls After SpaceX Lockup Expires', '테슬라 하락'), ('Coinbase Drops After Weak Earnings From JPMorgan', '코인베이스 하락'),
+                        ('Coinbase Drops After JPMorgan Reports Weak Q4 Earnings', '코인베이스 하락'), ('Nvidia Rises After JPMorgan Beats Q1 Earnings', '엔비디아 상승'),
+                        ('AMD Rises After OpenAI Signs Chip Deal With Nvidia', 'AMD 상승'), ("Nvidia Rises After SoftBank's $5B Oracle Deal", '엔비디아 상승')):
+        assert english(title, title) == [line], (title, english(title, title), 'a move without a wrong reason')
+    assert all(mu.note(label, sign).endswith('요.') and len(mu.note(label, sign)) <= 60 for sign, label, _ in mu._REASONS) and all(label in mu._BECAUSE for _, label, _ in mu._REASONS)
+    with tempfile.TemporaryDirectory() as cache:
+        both = snapshot()
+        both['signals']['sp500'] = {'status': 'ok', 'value': 1, 'changePct': 1.0, 'dataAsOf': '2026-12-21T21:00:00Z'}
+        mixed = mn.build(both, NOW, cache, fetch, lambda stamp: [{'seen': stamp.replace(tzinfo=mn.UTC).isoformat(), 'host': host,
+                         'url': f'https://{host}/1', 'title': title} for host, title in zip(('www.cnbc.com', 'www.fool.com'), deal)])
+        item = next(item for item in mixed['stocks'] if item['market'] == 'US')
+        assert item['links'][0]['lang'] == 'en' and item['note'] == '애플과 계약을 맺었다는 소식에 올랐어요.', item
+        for change in (lambda t: t.update(note='x' * 61), lambda t: t['links'][0].update(lang='fr'), lambda t: t.update(headline='마이크론 shares jump on Apple deal'),
+                       lambda t: t.update(note='Micron surges on AI demand'), lambda t: t.update(tone=True), lambda t: t.update(tone=-1), lambda t: t['links'][0].update(url='https://evil.example/1')):
+            broken = copy.deepcopy(mixed)
+            change(next(item for item in broken['stocks'] if item['market'] == 'US'))
+            assert refused(broken)
+        for change in (lambda r: r['markets'].append(r['markets'][0]), lambda r: r['markets'][0].update(summary='Stocks slide on chip curbs')):
+            broken = copy.deepcopy(mixed)
+            change(broken)
+            assert refused(broken)
+        saved = next((mn.Path(cache) / 'en').glob('*.json'))
+        saved.write_text('')
+        assert mn.build(both, NOW, cache, fetch, lambda stamp: 1 / 0)['stocks'] is not None and mn.build(both, NOW, cache, fetch, lambda stamp: 1 / 0)['markets'], 'a broken English copy or a crash there never stops the rest'
+
+    class Reply(io.BytesIO):
+        def read(self, size=-1):
+            raise self.error
+    for error in (http.client.IncompleteRead(b''), TimeoutError(), ValueError('x')):
+        Reply.error = error
+        assert mn._fetch(datetime(2026, 12, 22), lambda request, timeout: Reply()) is None, error
+    asked = []
+    with tempfile.TemporaryDirectory() as cache:
+        _, files = mn.collect(datetime(2026, 12, 21, 12, tzinfo=timezone.utc), NOW, cache, lambda stamp: asked.append(stamp))
+        assert files['missing'] == files['files'] and len(asked) <= files['files'] // 4 + 5, 'a dead source is not asked for every file'
     late = snapshot()
     late['signals'] = {'sp500': {'status': 'ok', 'value': 1, 'changePct': 1.0, 'dataAsOf': '2026-12-22T00:30:00Z'}}
     with tempfile.TemporaryDirectory() as cache:
