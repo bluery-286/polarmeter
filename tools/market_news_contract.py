@@ -57,6 +57,8 @@ def prices_contract(mn):
     assert lines({'SK하이닉스': {'2026-12-21': 5.0}}, hynix) == [], 'after the open yesterday\'s number is not today\'s'
     early = [{**row, 'seen': '2026-12-21T23:59:00+00:00'} for row in rows(hynix)]
     assert [item['headline'] for item in mn.stocks_today(early, official={'SK하이닉스': {'2026-12-21': 5.0}})] == ['SK하이닉스 5.0% 상승, 메모리 업황 개선 기대']
+    late = early + [{**row, 'seen': '2026-12-22T00:30:00+00:00', 'url': row['url'] + '9'} for row in rows(hynix)]
+    assert mn.stocks_today(late, official={'SK하이닉스': {'2026-12-21': 5.0}}) == [], 'a newer report without its quote does not fall back to yesterday'
     rally = "현대차 주가, 20% '불기둥'"
     assert lines({'현대차': {'2026-12-22': 0.64}}, rally) == [], 'yesterday and today added up by a title'
     assert lines({'현대차': {'2026-12-22': 8.55}}, rally) == ['현대차 8.6% 상승'] and lines({'현대차': {'2026-12-22': 2.9}}, rally) == [], 'without a reason only a large move'

@@ -509,7 +509,7 @@ def _official(moves, days):
     """(percent, the reports that fit it) for the session the newest report is about, or None. Titles say what moved a
     stock; how far and which way comes from the official prices, because a title's number is only that hour's."""
     dated = [(price.session_of(move[0]['seen'], days), move) for move in moves]
-    session = max((day for day, _ in dated if day), default=None)
+    session = max(dated, key=lambda pair: pair[1][0]['seen'], default=(None, None))[0]   # None: today's quote is late, and yesterday's must not stand in
     percent = days.get(session)
     if percent is None or abs(percent) < SMALL_PCT:
         return None
