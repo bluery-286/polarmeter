@@ -98,6 +98,19 @@ assert short['kr']['sessionDate'] == '2026-12-22' and abs(short['kr']['value'] -
 gap = run(feed(KS11=chart('^KS11', n=2401, end=date(2026, 12, 23), drop='2026-12-22')), {'marketThermo': short},
           now=datetime(2026, 12, 23, 22, tzinfo=timezone.utc))['marketThermo']['kr']
 assert [r['date'] for r in gap['recent']][-3:] == ['2026-12-21', '2026-12-22', '2026-12-23']
+
+# a session Yahoo dropped before we ever published it: the official close fills it, a live or Yahoo row does not
+closes = {r['date']: r['close'] for r in base['marketThermo']['kr']['recent']}
+def official(source='naver_index_price', daily=None):
+    out: dict = {}
+    t.apply_thermo(out, None, datetime(2026, 12, 22, 21, 50, tzinfo=timezone.utc), feed(KS11=dropped), daily or (lambda: {d: {'close': c, 'source': source} for d, c in closes.items()}))
+    return out['marketThermo']['kr']
+assert '2026-12-18' in [r['date'] for r in official()['recent']] and abs(official()['value'] - base['marketThermo']['kr']['value']) <= 1
+assert '2026-12-18' not in [r['date'] for r in official('yahoo_chart')['recent']]
+assert t.official_closes({'2026-12-22': {'close': 1.0, 'source': 'naver_index_price'}}, datetime(2026, 12, 22, 5, tzinfo=timezone.utc)) == []
+def broken(): raise OSError('x')
+for daily in (broken, lambda: None, lambda: {'bad': {'close': 1, 'source': 'naver_index_price'}}, lambda: {}):
+    assert official(daily=daily) == run(feed(KS11=dropped))['marketThermo']['kr']
 # an index that stopped while VIX goes on is not "ok"; a ten-day holiday run is
 assert run(feed(KS11=chart('^KS11', end=date(2026, 12, 1))))['marketThermo']['kr'] == {'status': 'unavailable', 'reason': 'index_stale'}
 assert run(feed(KS11=chart('^KS11', end=date(2026, 12, 14))))['marketThermo']['kr']['status'] == 'ok'

@@ -363,7 +363,7 @@ def apply_v3_layers(snapshot: dict[str, Any], previous_public: dict[str, Any] | 
         snapshot.setdefault('investorFlows', (previous_public or {}).get('investorFlows'))
         snapshot.setdefault('linkSignals', [])
     # The home thermometer (three-year position, not a forecast) fetches its own ten-year bars; never raises.
-    thermo.apply_thermo(snapshot, previous_public, now, fetch)
+    thermo.apply_thermo(snapshot, previous_public, now, fetch, lambda: fetch_kospi_daily(fetch))
     # The morning forecast reuses the daily series above (Yahoo is not called twice) and never raises.
     morning_forecast.apply_morning_forecast(snapshot, previous_public, series, now, fetch)
     # The evening brief (tonight's US start and how often such a start held) fetches its own futures data; never raises.
