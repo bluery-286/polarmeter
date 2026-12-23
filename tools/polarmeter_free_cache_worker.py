@@ -1435,6 +1435,7 @@ def sanitize_public_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         'dataQuality': sanitize_public_data_quality(snapshot.get('dataQuality') or {}),
         'scoreCore': public_temperature_score_core(snapshot),
         'scoreCoreV3': snapshot.get('scoreCoreV3'),
+        'marketThermo': snapshot.get('marketThermo'),
         'investorFlows': snapshot.get('investorFlows'),
         'linkSignals': snapshot.get('linkSignals') or [],
         'morningForecast': snapshot.get('morningForecast'),
