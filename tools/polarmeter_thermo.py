@@ -3,7 +3,7 @@
 
 Six readings of the index close and VIX are each turned into a trailing percentile, averaged, and the average is
 turned into a percentile again, so the scale is used evenly. It does not forecast direction. Three Yahoo requests a
-run (^KS11, ^GSPC, ^VIX daily bars). Never raises: a market that cannot be computed keeps its previous block, marked
+run (^KS11, ^GSPC, ^VIX daily bars), plus the official KOSPI closes that fill the sessions Yahoo dropped. Never raises: a market that cannot be computed keeps its previous block, marked
 `carried`, and the app decides by the session date whether it may still be shown.
 """
 from __future__ import annotations
@@ -124,13 +124,18 @@ def is_too_old(market: str, day: str, now: datetime) -> bool:
     return (today - datetime.fromisoformat(day).date()).days > MAX_INDEX_AGE_DAYS
 
 
-def fill_missing(rows: list[Row], previous: Any) -> list[Row]:
+def official_closes(daily: dict[str, dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """Finished sessions from Naver's daily KOSPI rows, in the shape fill_missing reads. Its Yahoo fallback adds nothing."""
+    return [{'date': day, 'close': row.get('close'), 'settled': True} for day, row in daily.items()
+            if row.get('source') == 'naver_index_price' and is_settled('kr', day, now)]
+
+
+def fill_missing(rows: list[Row], items: Any) -> list[Row]:
     """Yahoo sometimes drops a finished KOSPI session (2026-11-04, 2026-12-22), the newest one included.
 
-    The settled close published at the time takes its place, so a finished session never disappears again.
+    A settled close from elsewhere takes its place: the one published at the time, or the official daily close.
     """
     known = dict(rows)
-    items = previous.get('recent') if isinstance(previous, dict) else None
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or item.get('settled') is not True or not isinstance(item.get('date'), str):
             continue
@@ -173,7 +178,7 @@ def can_carry(market: str, previous: Any, now: datetime) -> bool:
 
 
 def apply_thermo(snapshot: dict[str, Any], previous_public: dict[str, Any] | None, now: datetime,
-                 fetch: Callable[[str], Any]) -> None:
+                 fetch: Callable[[str], Any], kospi_daily: Callable[[], dict[str, dict[str, Any]]] | None = None) -> None:
     block: dict[str, Any] = {'formulaVersion': FORMULA_VERSION,
                              'generatedAt': now.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')}
     old = (previous_public or {}).get('marketThermo')
@@ -189,7 +194,13 @@ def apply_thermo(snapshot: dict[str, Any], previous_public: dict[str, Any] | Non
     for market, (symbol, _) in MARKETS.items():
         previous = old.get(market)
         try:
-            block[market] = market_block(market, fill_missing(load(symbol), previous), vix, now)
+            rows = fill_missing(load(symbol), previous.get('recent') if isinstance(previous, dict) else None)
+            if market == 'kr' and kospi_daily:
+                try:
+                    rows = fill_missing(rows, official_closes(kospi_daily(), now))
+                except Exception:
+                    pass  # the closes only fill gaps; without them the thermometer still works
+            block[market] = market_block(market, rows, vix, now)
         except Exception as error:
             reason = str(error) if type(error) is ValueError and str(error).isidentifier() else type(error).__name__
             if can_carry(market, previous, now):
