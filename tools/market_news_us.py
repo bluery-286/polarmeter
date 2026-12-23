@@ -249,6 +249,8 @@ def us_stocks(rows, close_iso):
         signs = {move[1] for move in moves}
         if len(signs) != 1:   # a turn during the day, or earnings after the close: no line rather than a wrong one
             continue
+        if len(late) == len(moves):   # only after the close: that may be an earnings reaction, not the session's move
+            continue
         sign, same = signs.pop(), moves
         whys = Counter(why for _, _, _, clause in same for why in [read_reason(clause, sign, name)] if why)
         who = {outlet_en(move[0]['host']) for move in same}
