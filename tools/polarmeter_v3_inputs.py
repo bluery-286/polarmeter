@@ -25,6 +25,7 @@ import polarmeter_week_outlook as week_outlook
 import polarmeter_morning_forecast as morning_forecast
 import polarmeter_push_outbox as push_outbox
 import polarmeter_score_core_v3 as v3
+import polarmeter_thermo as thermo
 
 KST = ZoneInfo('Asia/Seoul')
 YAHOO_DAILY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1y&interval=1d'
@@ -361,6 +362,8 @@ def apply_v3_layers(snapshot: dict[str, Any], previous_public: dict[str, Any] | 
                                    'reason': type(error).__name__}
         snapshot.setdefault('investorFlows', (previous_public or {}).get('investorFlows'))
         snapshot.setdefault('linkSignals', [])
+    # The home thermometer (three-year position, not a forecast) fetches its own ten-year bars; never raises.
+    thermo.apply_thermo(snapshot, previous_public, now, fetch)
     # The morning forecast reuses the daily series above (Yahoo is not called twice) and never raises.
     morning_forecast.apply_morning_forecast(snapshot, previous_public, series, now, fetch)
     # The evening brief (tonight's US start and how often such a start held) fetches its own futures data; never raises.
