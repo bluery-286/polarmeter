@@ -56,7 +56,7 @@ LIMIT_BODY_KO = 60
 LIMIT_TITLE_EN = 36
 LIMIT_BODY_EN = 100
 
-TOPIC_PATTERN = re.compile(r'^kr_(forecast_call|forecast_daily|result|us_evening)_(ko|en)$')
+TOPIC_PATTERN = re.compile(r'^kr_(forecast_call|forecast_daily|result|us_evening_optin_v1)_(ko|en)$')
 ID_PATTERN = re.compile(r'^(kr_forecast|kr_result|us_evening):(\d{4}-\d{2}-\d{2})$')
 ISO_PATTERN = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 
@@ -70,7 +70,7 @@ SCORED_FOR_MORNING = ('issued', 'open_scored', 'closed_scored')
 # 2026-12-07 형 "새 버전까지 저녁 푸시 멈춤"(클본부장 전달): 정보통신망법 50조③ 야간 전송. 1.0.27부터 저녁 알림이 기본 켬이라
 # '사용자가 요청한 정보'로 보기 어려워, 야간 수신 동의 화면이 들어간 새 앱 버전까지 저녁 푸시를 보내지 않는다.
 # 앱 홈의 저녁 카드(eveningBrief 블록)·아침·채점 푸시는 그대로. 되돌리기: 이 줄을 True로.
-EVENING_PUSH_LISTED = False
+EVENING_PUSH_LISTED = True
 TITLE_EVENING = {'ko': '꽁치 저녁 브리핑 · 미국장', 'en': 'Ggongchi evening · US tonight'}
 EVENING_TITLE_SPLIT = '미국장, '
 EVENING_QUIET_KO = '오늘 밤은 출발 방향이 뚜렷하지 않아요'
@@ -421,7 +421,7 @@ def evening_item(snapshot: Mapping[str, Any], now: datetime) -> dict[str, Any] |
     if texts is None:
         return None
     return {'id': f'us_evening:{day.isoformat()}', 'kind': 'us_evening', 'hasCall': current.get('call') != 'none',
-            'topics': [f'kr_us_evening_{lang}' for lang in LANGS], 'sendAfter': current['issuedAt'],
+            'topics': [f'kr_us_evening_optin_v1_{lang}' for lang in LANGS], 'sendAfter': current['issuedAt'],
             'expireAt': mf.iso_utc(expire_at), 'title': texts[0], 'body': texts[1],
             'open': {'screen': 'home', 'focus': 'evening', 'targetSession': day.isoformat()}}
 
@@ -561,9 +561,9 @@ def assert_public_push_outbox(block: Any) -> None:
             if item['kind'] == 'kr_result':
                 assert found.group(1) == 'result', 'a result item sends to result topics only'
             elif item['kind'] == 'us_evening':
-                assert found.group(1) == 'us_evening', 'an evening item sends to evening topics only'
+                assert found.group(1) == 'us_evening_optin_v1', 'an evening item sends to evening topics only'
             else:
-                assert found.group(1) != 'us_evening', 'a forecast item never sends to evening topics'
+                assert found.group(1) != 'us_evening_optin_v1', 'a forecast item never sends to evening topics'
 
                 assert found.group(1) != 'result', 'a forecast item sends to forecast topics only'
                 assert item['hasCall'] or found.group(1) != 'forecast_call', 'a no-call day has no call topic'
