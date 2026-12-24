@@ -5,29 +5,72 @@
   "basisKrSession": "2026-12-24",
   "copy": {
    "badge": {
-    "en": "No forecast",
-    "ko": "예보 없음",
+    "en": "Weak signal",
+    "ko": "신호 약함",
     "tone": "neutral"
    },
+   "chips": [
+    {
+     "en": "S&P 500 +0.8%",
+     "ko": "S&P500 +0.8%",
+     "tone": "plus"
+    },
+    {
+     "en": "US chips −1.0%",
+     "ko": "미국 반도체 −1.0%",
+     "tone": "minus"
+    },
+    {
+     "en": "Korea ETF vs KOSPI −0.9pp",
+     "ko": "한국 ETF 코스피 대비 −0.9%p",
+     "tone": "minus"
+    }
+   ],
+   "say": {
+    "en": "On days with a signal this weak the close direction was right only 56% of the time. I will not pretend to call it.",
+    "id": "H4",
+    "ko": "신호가 이 정도로 약한 날은 종가 방향이 56%만 맞았어요. 맞히는 척하지 않을게요."
+   },
    "title": {
-    "en": "Korea market closed today (holiday)",
-    "ko": "오늘 한국장은 성탄절 휴장이라 쉬어요"
+    "en": "No call for Monday",
+    "ko": "월요일은 방향을 내지 않아요"
    }
   },
-  "issuedAt": null,
-  "noForecastReason": "kr_holiday",
+  "inputs": {
+   "ewyExcessPct": -0.95,
+   "ewyPct": -0.51,
+   "kospiPrevPct": 0.44,
+   "soxxPct": -0.96,
+   "spyPct": 0.79
+  },
+  "issuedAt": "2026-12-24T18:47:55Z",
+  "modelVersion": "kospi-overnight-v1",
+  "noForecastReason": null,
   "origin": "live",
-  "predicted": null,
+  "predicted": {
+   "closeCall": "none",
+   "closePct": -0.48,
+   "openBand": [
+    -0.84,
+    0.5
+   ],
+   "openCall": "none",
+   "openPct": -0.17,
+   "strength": "weak",
+   "topDriver": "ewyExcessPct"
+  },
   "result": null,
-  "state": "no_forecast",
-  "targetSession": "2026-12-25",
-  "usSessions": []
+  "state": "issued",
+  "targetSession": "2026-12-28",
+  "usSessions": [
+   "2026-12-24"
+  ]
  },
  "disclaimer": {
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-24T15:17:34Z",
+ "generatedAt": "2026-12-24T18:47:55Z",
  "ledger": [
   {
    "actual": {
@@ -2275,11 +2318,38 @@
    "state": "no_forecast",
    "targetSession": "2026-12-25",
    "usSessions": []
+  },
+  {
+   "actual": null,
+   "analog": null,
+   "basisKrSession": "2026-12-24",
+   "issuedAt": "2026-12-24T18:47:55Z",
+   "modelVersion": "kospi-overnight-v1",
+   "noForecastReason": null,
+   "origin": "live",
+   "predicted": {
+    "closeCall": "none",
+    "closePct": -0.48,
+    "openBand": [
+     -0.84,
+     0.5
+    ],
+    "openCall": "none",
+    "openPct": -0.17,
+    "strength": "weak",
+    "topDriver": "ewyExcessPct"
+   },
+   "result": null,
+   "state": "issued",
+   "targetSession": "2026-12-28",
+   "usSessions": [
+    "2026-12-24"
+   ]
   }
  ],
  "modelVersion": "kospi-overnight-v1",
- "nextIssueAt": "2026-12-24T18:45:00Z",
- "phase": "us_open",
+ "nextIssueAt": "2026-12-28T21:45:00Z",
+ "phase": "pre_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
