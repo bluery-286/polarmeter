@@ -14,7 +14,6 @@
     "ko": "오늘 한국장은 성탄절 휴장이라 쉬어요"
    }
   },
-  "inputs": null,
   "issuedAt": null,
   "noForecastReason": "kr_holiday",
   "origin": "live",
@@ -28,7 +27,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-24T15:06:39Z",
+ "generatedAt": "2026-12-24T15:17:34Z",
  "ledger": [
   {
    "actual": {
