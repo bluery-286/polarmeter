@@ -1,13 +1,8 @@
 {
  "current": {
-  "actual": {
-   "closePct": 0.44,
-   "intradayPct": -0.89,
-   "openPct": 1.34,
-   "source": "naver_index_price"
-  },
+  "actual": null,
   "analog": null,
-  "basisKrSession": "2026-12-23",
+  "basisKrSession": "2026-12-24",
   "copy": {
    "badge": {
     "en": "No forecast",
@@ -15,26 +10,25 @@
     "tone": "neutral"
    },
    "title": {
-    "en": "No forecast: data arrived too late",
-    "ko": "자료가 덜 들어와 오늘 예보를 내지 못했어요"
+    "en": "Korea market closed today (holiday)",
+    "ko": "오늘 한국장은 성탄절 휴장이라 쉬어요"
    }
   },
+  "inputs": null,
   "issuedAt": null,
-  "noForecastReason": "missed_window",
+  "noForecastReason": "kr_holiday",
   "origin": "live",
   "predicted": null,
   "result": null,
   "state": "no_forecast",
-  "targetSession": "2026-12-24",
-  "usSessions": [
-   "2026-12-23"
-  ]
+  "targetSession": "2026-12-25",
+  "usSessions": []
  },
  "disclaimer": {
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-24T07:02:00Z",
+ "generatedAt": "2026-12-24T15:02:44Z",
  "ledger": [
   {
    "actual": {
@@ -2273,7 +2267,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-24T18:45:00Z",
- "phase": "kr_closed",
+ "phase": "us_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
