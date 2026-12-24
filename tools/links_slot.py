@@ -22,6 +22,11 @@ def batches(doc):
         yield from doc[group].values()
 
 
+def published():
+    """The links file that is public now. A failed read stops the job, so nothing is overwritten."""
+    return json.loads(git('cat-file', 'blob', head('refs/heads/gh-pages') + ':official-links.json'))
+
+
 def begin(now):
     recovery = os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch'
     if recovery and os.environ['LINKS_ONLY'] == 'yes':

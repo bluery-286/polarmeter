@@ -177,8 +177,11 @@ def parse_snapshot(snapshot, spec, now, shown):
     return fresh, stale, stats
 
 
-def collect_news(now, snapshots, *, macro_events=None):
-    """Join offline feed snapshots with the existing snapshot['macroEvents'] projection."""
+def collect_news(now, snapshots, *, macro_events=None, limit=3):
+    """Join offline feed snapshots with the existing snapshot['macroEvents'] projection.
+
+    limit=None keeps every fresh notice, for a caller that still has to check them before it picks three.
+    """
     now = utc(now)
     shown = already_shown(macro_events or {}, now)
     diagnostics, markets = {}, {}
@@ -200,7 +203,7 @@ def collect_news(now, snapshots, *, macro_events=None):
         except (ValueError, TypeError, OverflowError, ElementTree.ParseError):
             diagnostics[source] = {'status':'invalid_snapshot'}
             continue
-        markets[market]['items'].extend(newest(fresh)[:3])
+        markets[market]['items'].extend(newest(fresh)[:limit])
         markets[market]['staleItems'].extend(newest(stale)[:1])
     for group in markets.values():
         group['items'] = newest(group['items'])
@@ -285,7 +288,7 @@ def collect_link_cards(card_candidate, *, snapshots=None, macro_events=None):
     return result
 
 
-def public_links(news):
+def public_links(news, limit=3):
     """Whitelist two source cards. No headlines, raw diagnostics or scores."""
     if not isinstance(news, dict) or news.get('schema') != 'official-news-links-v3':
         return None
@@ -328,7 +331,7 @@ def public_links(news):
             rejected = count('invalidCount') + count('futureCount') + count('conflictCount')
             status = ('fresh' if rows else 'stale' if stale else 'invalid' if rejected
                       else 'duplicate' if duplicates else 'empty')
-            result[market] = dict(status=status, collectedAt=collected.isoformat(), items=rows[:3],
+            result[market] = dict(status=status, collectedAt=collected.isoformat(), items=rows[:limit],
                                   stale=stale, duplicates=duplicates, rejected=rejected)
         except (ValueError, KeyError, IndexError, TypeError, AttributeError, OverflowError):
             continue

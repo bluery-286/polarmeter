@@ -1,6 +1,62 @@
 """Offline regression for verified optional display metadata and previous-link retention."""
 from datetime import datetime, timezone
-from verified_releases import title_metadata, retain_on_timeout
+from html import escape
+import display_statistics as ds
+import official_news as v3
+from verified_releases import collect, title_metadata, retain_on_timeout
+
+
+def bok(notices, broken=(), **options):
+    """The Bank of Korea feed and its pages. Every other source is down. Newest notice first."""
+    now = datetime(2026,12,24,3,tzinfo=timezone.utc)
+    feed = next(s[2] for s in v3.FEEDS if s[0] == '한국은행')
+    link = 'https://www.bok.or.kr' + sorted(v3.BOK_ITEM_PATHS)[0] + '?nttId={}&menuNo=200690'
+    pages = {}
+    items = ''
+    for n, title in enumerate(notices):
+        url = link.format(1000 + n)
+        items += f'<item><title>{title}</title><link>{escape(url)}</link><pubDate>Wed, 23 Dec 2026 {20-n:02}:00:00 +0900</pubDate></item>'
+        pages[url] = '' if n in broken else f'<h2 class="subject">{title}</h2><dd class="date">2026.12.23</dd>'
+    pages[feed] = f'<rss><channel>{items}</channel></rss>'
+    def fetch(url):
+        if url not in pages:
+            raise OSError('down')
+        return pages[url]
+    audit = {}
+    group = collect(fetch, lambda: now, audit, **options)['markets']['KR']
+    return [int(r['url'].split('nttId=')[1].split('&')[0]) - 1000 for r in group['items']], group, audit['한국은행']
+
+
+def bis_outage_keeps_the_last_rows():
+    def down(name):
+        raise OSError('503')
+    now = ds.statistics(down)
+    assert set(now['rows']) == set(ds.SERIES) and all(r == {'status':'unavailable'} for r in now['rows'].values())
+    last = {'status':'ok','series':'WS_CBPOL/D.US','unit':'%','value':4.125,'collected':'2026-12-23T08:18:50+00:00','observed':'2026-12-15'}
+    old = {'status':'stale','observed':'2026-12-07','collected':'2026-12-23T08:18:50+00:00'}
+    prior = {'statistics': {'schema':'bis-display-v1','rows':{'bis_us_policy_mid':last,'bis_kr_policy':old,'bis_us_cpi_yoy':{'status':'unavailable'},'other':last}}}
+    rows = ds.keep_last(ds.statistics(down), prior)['rows']
+    assert rows['bis_us_policy_mid'] == last and rows['bis_kr_policy'] == old and set(rows) == set(ds.SERIES)
+    assert rows['bis_us_cpi_yoy'] == rows['bis_us_neer_broad'] == {'status':'unavailable'}
+    fresh = {'schema':'bis-display-v1','rows':{'bis_us_policy_mid':dict(last,value=4.0),'bis_kr_policy':dict(old,observed='2026-12-14')}}
+    assert ds.keep_last(fresh, prior)['rows'] == {'bis_us_policy_mid':dict(last,value=4.0),'bis_kr_policy':dict(old,observed='2026-12-14')}, 'a row that was read now always wins'
+    for nothing in (None, {}, {'statistics':None}, {'statistics':{'schema':'x','rows':{'bis_us_policy_mid':last}}}):
+        assert ds.keep_last(ds.statistics(down), nothing) == now
+
+
+def older_release_survives():
+    macro = '2026년 {}월 국제수지'
+    # Three newer notices that are off topic do not hide the one valid release.
+    shown, group, _ = bok(['직원 채용 공고','세미나 일정 공고','청사 방문 공고', macro.format(11)])
+    assert shown == [3] and group['status'] == 'fresh' and group['rejected'] == 0, (shown, group)
+    # The same when their pages cannot be verified. Those do count as rejected.
+    shown, group, _ = bok([macro.format(n) for n in range(1,5)], broken=(0,1,2))
+    assert shown == [3] and group['rejected'] == 3, (shown, group)
+    # Still three at most, the newest ones, and what did not fit is not a rejection.
+    shown, group, stats = bok([macro.format(n) for n in range(1,8)])
+    assert shown == [0,1,2] and group['rejected'] == 0 and stats['attempts'] == 3, (shown, group, stats)
+    shown, group, stats = bok([macro.format(n) for n in range(1,8)], audit_overflow=True)
+    assert shown == [0,1,2] and group['rejected'] == 0 and stats['verifiedBeyondLimit'] == 2, (shown, group, stats)
 
 
 def main():
@@ -33,6 +89,8 @@ def main():
     links = failed()
     assert not retain_on_timeout(baseline,links,audit,now)
     assert 'previous' not in links['supplement']['MODS']
+    older_release_survives()
+    bis_outage_keeps_the_last_rows()
     print('PASS verified title metadata, source scope, importance and timeout retention')
 
 if __name__=='__main__':

@@ -4,6 +4,7 @@ import http.client
 import io
 import json
 import tempfile
+import time
 import zipfile
 from datetime import datetime, timezone
 
@@ -246,11 +247,32 @@ def main():
         assert mn.build(both, NOW, cache, fetch, lambda stamp: 1 / 0)['stocks'] is not None and mn.build(both, NOW, cache, fetch, lambda stamp: 1 / 0)['markets'], 'a broken English copy or a crash there never stops the rest'
 
     class Reply(io.BytesIO):
-        def read(self, size=-1):
+        def read1(self, size=-1):
+            Reply.asked += 1
             raise self.error
     for error in (http.client.IncompleteRead(b''), TimeoutError(), ValueError('x')):
-        Reply.error = error
-        assert mn._fetch(datetime(2026, 12, 22), lambda request, timeout: Reply()) is None, error
+        Reply.error, Reply.asked = error, 0
+        assert mn._fetch(datetime(2026, 12, 22), lambda request, timeout: Reply()) is None and Reply.asked == 1, error
+    class Drip:
+        """A server that keeps sending a little: read() would sit there until the end, read1() returns what has arrived."""
+        def __init__(self): self.pieces = 0
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read1(self, size=-1):
+            self.pieces += 1
+            time.sleep(0.02)
+            return b'x' if self.pieces < 100 else b''
+        def read(self, size=-1):
+            out = b''
+            while part := self.read1():
+                out += part
+            return out
+    drip, limit = Drip(), mn.FILE_SECONDS
+    mn.FILE_SECONDS = 0.1
+    try:
+        assert mn._fetch(datetime(2026, 12, 22), lambda request, timeout: drip) is None and drip.pieces < 30, f'a dripping file is dropped at the limit, not read to its end: {drip.pieces}'
+    finally:
+        mn.FILE_SECONDS = limit
     asked = []
     with tempfile.TemporaryDirectory() as cache:
         _, files = mn.collect(datetime(2026, 12, 21, 12, tzinfo=timezone.utc), NOW, cache, lambda stamp: asked.append(stamp))

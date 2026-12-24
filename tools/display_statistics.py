@@ -31,6 +31,21 @@ def read_source(name):
     return macro.fetch(name)
 
 
+def keep_last(stats, prior):
+    """BIS is down: go on showing the last published row, with its own dates. The app calls it old after 72 hours.
+
+    An outage there must not hold back the official links (2026-12-23: one BIS outage froze them overnight).
+    """
+    old = prior.get('statistics') if isinstance(prior, dict) else None
+    if not isinstance(old, dict) or old.get('schema') != stats['schema'] or not isinstance(old.get('rows'), dict):
+        return stats
+    for key, row in stats['rows'].items():
+        last = old['rows'].get(key)
+        if row == {'status': 'unavailable'} and isinstance(last, dict) and last.get('status') in ('ok', 'stale'):
+            stats['rows'][key] = dict(last)
+    return stats
+
+
 def statistics(read=read_source):
     rows = {}
     for source, ids in SOURCES.items():
