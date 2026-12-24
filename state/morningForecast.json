@@ -28,7 +28,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-24T15:02:44Z",
+ "generatedAt": "2026-12-24T15:06:39Z",
  "ledger": [
   {
    "actual": {
@@ -2263,6 +2263,19 @@
    "usSessions": [
     "2026-12-23"
    ]
+  },
+  {
+   "actual": null,
+   "analog": null,
+   "basisKrSession": "2026-12-24",
+   "issuedAt": null,
+   "noForecastReason": "kr_holiday",
+   "origin": "live",
+   "predicted": null,
+   "result": null,
+   "state": "no_forecast",
+   "targetSession": "2026-12-25",
+   "usSessions": []
   }
  ],
  "modelVersion": "kospi-overnight-v1",
@@ -2308,7 +2321,6 @@
    "closeHits": 9,
    "liveSessions": 20,
    "marks": [
-    "none",
     "hit",
     "hit",
     "hit",
@@ -2327,6 +2339,7 @@
     "miss",
     "none",
     "miss",
+    "none",
     "none"
    ],
    "openHits": 11,
@@ -2341,7 +2354,6 @@
   "recentLive": {
    "calls": 16,
    "marks": [
-    "none",
     "hit",
     "hit",
     "hit",
@@ -2360,6 +2372,7 @@
     "miss",
     "none",
     "miss",
+    "none",
     "none"
    ],
    "openHits": 11,
