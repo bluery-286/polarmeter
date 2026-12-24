@@ -1,6 +1,6 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-24T15:17:34Z",
+ "generatedAt": "2026-12-24T18:17:50Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-24",
@@ -84,92 +84,84 @@
    "target": "2026-12-28"
   },
   "us": {
-   "basisSession": "2026-12-23",
-   "close": {
-    "basis": "sp_futures_since_us_close",
-    "call": "none",
-    "futuresPct": 0.17,
-    "hitPct": 57.3,
-    "lean": "up",
-    "sampleDays": 598,
-    "tier": "none"
-   },
+   "basisSession": "2026-12-24",
+   "close": null,
    "days": [
     {
      "closed": false,
-     "conePct": 1.29,
-     "date": "2026-12-24",
-     "rangePct": 1.02,
+     "conePct": 1.07,
+     "date": "2026-12-28",
+     "rangePct": 0.84,
      "sessionsAhead": 0,
      "stageRecord": {
-      "meanAbsPct": 0.76,
-      "over2Pct": 4.6
+      "meanAbsPct": 0.54,
+      "over2Pct": 1.5
      },
-     "swingStage": 3,
+     "swingStage": 2,
+     "weekday": 0
+    },
+    {
+     "closed": false,
+     "conePct": 1.52,
+     "date": "2026-12-29",
+     "rangePct": 0.85,
+     "sessionsAhead": 1,
+     "stageRecord": {
+      "meanAbsPct": 0.54,
+      "over2Pct": 1.8
+     },
+     "swingStage": 2,
+     "weekday": 1
+    },
+    {
+     "closed": false,
+     "conePct": 1.87,
+     "date": "2026-12-30",
+     "rangePct": 0.87,
+     "sessionsAhead": 2,
+     "stageRecord": {
+      "meanAbsPct": 0.55,
+      "over2Pct": 1.8
+     },
+     "swingStage": 2,
+     "weekday": 2
+    },
+    {
+     "closed": false,
+     "conePct": 2.19,
+     "date": "2026-12-31",
+     "rangePct": 0.89,
+     "sessionsAhead": 3,
+     "stageRecord": {
+      "meanAbsPct": 0.55,
+      "over2Pct": 1.8
+     },
+     "swingStage": 2,
      "weekday": 3
     },
     {
      "closed": true,
-     "closedReason": "미국장 휴장(Christmas)",
-     "date": "2026-12-25",
+     "closedReason": "미국장 휴장(New Year's Day)",
+     "date": "2027-01-01",
      "weekday": 4
     },
     {
      "closed": true,
      "closedReason": "미국장 주말 휴장",
-     "date": "2026-12-26",
+     "date": "2027-01-02",
      "weekday": 5
     },
     {
      "closed": true,
      "closedReason": "미국장 주말 휴장",
-     "date": "2026-12-27",
+     "date": "2027-01-03",
      "weekday": 6
-    },
-    {
-     "closed": false,
-     "conePct": 1.89,
-     "date": "2026-12-28",
-     "rangePct": 1.09,
-     "sessionsAhead": 1,
-     "stageRecord": {
-      "meanAbsPct": 0.76,
-      "over2Pct": 4.8
-     },
-     "swingStage": 3,
-     "weekday": 0
-    },
-    {
-     "closed": false,
-     "conePct": 2.32,
-     "date": "2026-12-29",
-     "rangePct": 1.06,
-     "sessionsAhead": 2,
-     "stageRecord": {
-      "meanAbsPct": 0.73,
-      "over2Pct": 4.1
-     },
-     "swingStage": 3,
-     "weekday": 1
-    },
-    {
-     "closed": false,
-     "conePct": 2.71,
-     "date": "2026-12-30",
-     "rangePct": 1.1,
-     "sessionsAhead": 3,
-     "stageRecord": {
-      "meanAbsPct": 0.74,
-      "over2Pct": 4.1
-     },
-     "swingStage": 3,
-     "weekday": 2
     }
    ],
-   "issuedAt": "2026-12-24T12:17:39Z",
+   "issuedAt": "2026-12-24T18:17:50Z",
    "open": null,
-   "slot": "2110",
-   "target": "2026-12-24"
+   "slot": "close",
+   "target": "2026-12-28"
   }
  },
  "modelVersion": "week-outlook-v1",
@@ -284,10 +276,10 @@
    "usualPct": 2.98
   },
   "us": {
-   "recentPct": 1.31,
-   "state": "same",
-   "through": "2026-12-23",
-   "usualPct": 1.22
+   "recentPct": 0.81,
+   "state": "calmer",
+   "through": "2026-12-24",
+   "usualPct": 1.37
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
@@ -300,40 +292,13 @@
     "2026-12-30": 4
    },
    "us": {
-    "2026-12-24": 3,
-    "2026-12-28": 3,
-    "2026-12-29": 3,
-    "2026-12-30": 3
+    "2026-12-28": 2,
+    "2026-12-29": 2,
+    "2026-12-30": 2,
+    "2026-12-31": 2
    }
   },
   "revisions": [
-   {
-    "at": "2026-12-07T15:17:00Z",
-    "date": "2026-12-08",
-    "from": "up:clear",
-    "kind": "close",
-    "market": "kr",
-    "slot": "0010",
-    "to": "none"
-   },
-   {
-    "at": "2026-12-07T21:47:55Z",
-    "date": "2026-12-08",
-    "from": 3,
-    "kind": "swing",
-    "market": "us",
-    "slot": "close",
-    "to": 4
-   },
-   {
-    "at": "2026-12-07T21:47:55Z",
-    "date": "2026-12-09",
-    "from": 3,
-    "kind": "swing",
-    "market": "us",
-    "slot": "close",
-    "to": 4
-   },
    {
     "at": "2026-12-07T21:47:55Z",
     "date": "2026-12-10",
@@ -666,6 +631,33 @@
     "market": "kr",
     "slot": "0905",
     "to": "up:clear"
+   },
+   {
+    "at": "2026-12-24T18:17:50Z",
+    "date": "2026-12-28",
+    "from": 3,
+    "kind": "swing",
+    "market": "us",
+    "slot": "close",
+    "to": 2
+   },
+   {
+    "at": "2026-12-24T18:17:50Z",
+    "date": "2026-12-29",
+    "from": 3,
+    "kind": "swing",
+    "market": "us",
+    "slot": "close",
+    "to": 2
+   },
+   {
+    "at": "2026-12-24T18:17:50Z",
+    "date": "2026-12-30",
+    "from": 3,
+    "kind": "swing",
+    "market": "us",
+    "slot": "close",
+    "to": 2
    }
   ],
   "rows": [
@@ -2440,6 +2432,21 @@
      }
     ],
     "market": "kr",
+    "target": "2026-12-28"
+   },
+   {
+    "actual": null,
+    "issues": [
+     {
+      "at": "2026-12-24T18:17:50Z",
+      "close": null,
+      "open": null,
+      "rangePct": 0.84,
+      "slot": "close",
+      "stage": 2
+     }
+    ],
+    "market": "us",
     "target": "2026-12-28"
    }
   ],
