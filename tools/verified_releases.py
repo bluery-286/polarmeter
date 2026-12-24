@@ -303,12 +303,12 @@ def collect(fetch=download, clock=lambda:datetime.now(UTC), audit=None, *, audit
             snapshots[src]=None
     now=v3.utc(clock())
     # Reuse the two original feeds. A read failure must never trigger another request.
-    legacy=v3.collect_news(now,{s:snapshots[s] for s in v3.PUBLIC if snapshots[s] is not None})
+    legacy=v3.collect_news(now,{s:snapshots[s] for s in v3.PUBLIC if snapshots[s] is not None},limit=None)
     legacy['schema']='official-news-links-v3'
     for group in legacy['markets'].values():
         for item in group['items']:
             item['linkOnly']=True
-    output=v3.public_links(legacy)
+    output=v3.public_links(legacy,limit=None)   # evaluate_feed picks the three, after the topic and page checks
     output['supplement']={}
     for src,snap in snapshots.items():
         core=src in v3.PUBLIC
@@ -335,7 +335,7 @@ def collect(fetch=download, clock=lambda:datetime.now(UTC), audit=None, *, audit
         if core:
             batch=target[name]
             # Discarded notices are not source failures or malformed releases.
-            batch['rejected']+=max(0,len(batch['items'])-len(rows)-stats.get('offTopicOrExcluded',0))
+            batch['rejected']+=max(0,len(batch['items'])-len(rows)-stats.get('offTopicOrExcluded',0)-stats.get('limited',0)-stats.get('verifiedBeyondLimit',0))
             batch['items']=rows
             if not rows and batch['status']=='fresh':
                 batch['status']='invalid' if any(stats.get(k) for k in ('detailMismatch','conflictOrReprint','timeUncertain')) else 'empty'

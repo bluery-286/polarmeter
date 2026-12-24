@@ -87,7 +87,7 @@ def _fetch(stamp, opener=urllib.request.urlopen, english=False):
         request = urllib.request.Request(BASE + name, headers={'User-Agent': 'polarmeter-market-news'})
         until, blob = time.monotonic() + FILE_SECONDS, b''
         with opener(request, timeout=8) as reply:
-            while part := reply.read(1 << 20):
+            while part := reply.read1(1 << 20):   # what has arrived so far; read() waits for the whole piece and never looks at the clock
                 blob += part
                 if len(blob) > MAX_ZIP or time.monotonic() > until:
                     return None
