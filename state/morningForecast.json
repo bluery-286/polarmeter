@@ -19,7 +19,6 @@
     "ko": "자료가 덜 들어와 오늘 예보를 내지 못했어요"
    }
   },
-  "inputs": null,
   "issuedAt": null,
   "noForecastReason": "missed_window",
   "origin": "live",
@@ -35,7 +34,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-24T00:16:42Z",
+ "generatedAt": "2026-12-24T00:27:11Z",
  "ledger": [
   {
    "actual": {
