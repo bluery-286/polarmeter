@@ -1,8 +1,8 @@
 {
  "current": {
   "actual": {
-   "closePct": null,
-   "intradayPct": null,
+   "closePct": 0.44,
+   "intradayPct": -0.89,
    "openPct": 1.34,
    "source": "naver_index_price"
   },
@@ -34,7 +34,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-24T00:27:11Z",
+ "generatedAt": "2026-12-24T07:02:00Z",
  "ledger": [
   {
    "actual": {
@@ -2252,8 +2252,8 @@
   },
   {
    "actual": {
-    "closePct": null,
-    "intradayPct": null,
+    "closePct": 0.44,
+    "intradayPct": -0.89,
     "openPct": 1.34,
     "source": "naver_index_price"
    },
@@ -2273,7 +2273,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-24T18:45:00Z",
- "phase": "kr_open",
+ "phase": "kr_closed",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
