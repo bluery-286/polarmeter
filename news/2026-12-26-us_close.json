@@ -1,0 +1,60 @@
+{
+ "generatedAt": "2026-12-25T21:17:05.363332Z",
+ "slot": "us_close",
+ "items": [
+  {
+   "headline": "2026년 11월 생산자물가지수(잠정)",
+   "originalHeadline": null,
+   "displayHeadline": "2026년 11월 생산자물가지수(잠정)",
+   "sourceName": "한국은행 보도자료",
+   "publishedAt": "2026-12-21T21:00:00Z",
+   "url": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?nttId=11068050&menuNo=200690",
+   "impactTarget": "kr",
+   "impactTone": "neutral",
+   "category": "macro",
+   "critical": false,
+   "criticalReason": null,
+   "marketImpactScore": 60.0,
+   "qualityScore": 1.0,
+   "issueClusterKey": "issue:2026년|11월|생산자물가지수|잠정|2026년",
+   "region": "KR",
+   "language": "ko"
+  },
+  {
+   "headline": "금융통화위원회 의사록(2026년 제23차)(2026.11.26)",
+   "originalHeadline": null,
+   "displayHeadline": "금융통화위원회 의사록(2026년 제23차)(2026.11.26)",
+   "sourceName": "한국은행 보도자료",
+   "publishedAt": "2026-12-15T07:00:00Z",
+   "url": "https://www.bok.or.kr/portal/bbs/P0000559/view.do?nttId=11067843&menuNo=200690",
+   "impactTarget": "kr",
+   "impactTone": "neutral",
+   "category": "central_bank",
+   "critical": false,
+   "criticalReason": null,
+   "marketImpactScore": 80.0,
+   "qualityScore": 1.0,
+   "issueClusterKey": "issue:금융통화위원회|의사록|2026년|제23차|2026",
+   "region": "KR",
+   "language": "ko"
+  },
+  {
+   "headline": "2026년 11월 이후 국제금융·외환시장 동향",
+   "originalHeadline": null,
+   "displayHeadline": "2026년 11월 이후 국제금융·외환시장 동향",
+   "sourceName": "한국은행 보도자료",
+   "publishedAt": "2026-12-11T03:01:00Z",
+   "url": "https://www.bok.or.kr/portal/bbs/B0000502/view.do?nttId=11067682&menuNo=200690",
+   "impactTarget": "kr",
+   "impactTone": "neutral",
+   "category": "macro",
+   "critical": false,
+   "criticalReason": null,
+   "marketImpactScore": 60.0,
+   "qualityScore": 1.0,
+   "issueClusterKey": "issue:2026년|11월|이후|국제금융|외환시장",
+   "region": "KR",
+   "language": "ko"
+  }
+ ]
+}
