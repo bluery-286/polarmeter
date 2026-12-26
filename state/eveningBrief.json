@@ -1,33 +1,34 @@
 {
  "current": {
-  "actual": null,
+  "actual": {
+   "afterOpenPct": 0.47,
+   "closePct": 0.71,
+   "source": "yahoo_gspc"
+  },
   "call": null,
   "copy": {
    "events": [],
-   "note": {
-    "en": "The next evening brief comes Mon Dec 28, 21:00 KST.",
-    "ko": "다음 저녁 브리핑은 12월 28일(월) 밤 9시에 나와요."
-   },
+   "note": null,
    "title": {
-    "en": "US market closed (Christmas)",
-    "ko": "미국장은 크리스마스 휴장이라 쉬어요"
+    "en": "Futures data unavailable tonight",
+    "ko": "선물 시세를 받지 못해 쉬어요"
    }
   },
   "inputs": null,
-  "issuedAt": "2026-12-25T12:00:00Z",
+  "issuedAt": null,
   "origin": "live",
   "outcome": null,
-  "prevSession": "2026-12-24",
-  "restReason": "us_holiday",
+  "prevSession": "2026-12-23",
+  "restReason": "data_unavailable",
   "state": "rest",
   "stats": null,
-  "targetSession": "2026-12-25"
+  "targetSession": "2026-12-24"
  },
  "disclaimer": {
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-25T12:17:37Z",
+ "generatedAt": "2026-12-26T07:26:42Z",
  "ledger": [
   {
    "actual": {
@@ -1253,7 +1254,7 @@
  ],
  "modelVersion": "us-start-hold-v1",
  "nextIssueAt": "2026-12-28T12:00:00Z",
- "phase": "evening",
+ "phase": "scored",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
