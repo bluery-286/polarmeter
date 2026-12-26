@@ -270,7 +270,7 @@ jobs:
         # Without this every run would download the same day of GDELT files again.
         if: steps.cache_guard.outputs.should_build == 'true'
         continue-on-error: true
-        uses: actions/cache@a7833574556fa59680c1b7cb190c1735db73ebf0 # v5.0.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/market-news-cache
           key: market-news-${{ github.run_id }}
