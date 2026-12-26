@@ -1,0 +1,96 @@
+{
+ "schema": "polarmeter-market-news-v1",
+ "generatedAt": "2026-12-26T15:27:46.354356Z",
+ "source": {
+  "name": "The GDELT Project",
+  "url": "https://www.gdeltproject.org/"
+ },
+ "markets": [
+  {
+   "market": "KR",
+   "index": "코스피",
+   "session": "2026-12-24",
+   "changePct": 0.44,
+   "kind": null,
+   "summary": "크게 움직이지 않은 날이에요.",
+   "causes": [],
+   "facts": [
+    {
+     "label": "코스닥",
+     "text": "−0.45%"
+    },
+    {
+     "label": "원/달러",
+     "text": "1,333원 (−0.55%)"
+    },
+    {
+     "label": "미국 반도체 ETF",
+     "text": "−0.96%"
+    }
+   ],
+   "reports": 0,
+   "outlets": 0,
+   "checkedThrough": "2026-12-24T11:30:00Z"
+  },
+  {
+   "market": "US",
+   "index": "S&P 500 ETF",
+   "session": "2026-12-24",
+   "changePct": 0.79,
+   "kind": "reason",
+   "summary": "언론사 3곳이 미국 증시가 오른 이유로 꼽았어요.",
+   "causes": [
+    {
+     "label": "연장 관련 소식",
+     "outlets": 3,
+     "links": [
+      {
+       "outlet": "이투데이",
+       "url": "https://www.etoday.co.kr/news/view/2665337"
+      },
+      {
+       "outlet": "디지털데일리",
+       "url": "https://www.ddaily.co.kr/page/view/2026122505443196963"
+      },
+      {
+       "outlet": "이데일리",
+       "url": "https://www.edaily.co.kr/News/Read?newsId=01295606645682128&mediaCodeNo=257"
+      }
+     ]
+    }
+   ],
+   "facts": [
+    {
+     "label": "나스닥100 ETF",
+     "text": "+0.53%"
+    },
+    {
+     "label": "미국 반도체 ETF",
+     "text": "−0.96%"
+    },
+    {
+     "label": "미국 10년물 금리",
+     "text": "5.03% (+0.00%p)"
+    }
+   ],
+   "reports": 9,
+   "outlets": 5,
+   "checkedThrough": "2026-12-25T06:00:00Z"
+  }
+ ],
+ "stocks": [],
+ "next": [
+  {
+   "at": "2027-01-08T13:30:00Z",
+   "label": "미국 12월 고용"
+  },
+  {
+   "at": "2027-01-13T13:30:00Z",
+   "label": "미국 12월 CPI"
+  },
+  {
+   "at": "2027-01-27T19:00:00Z",
+   "label": "미국 1월 FOMC"
+  }
+ ]
+}
