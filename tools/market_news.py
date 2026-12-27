@@ -523,11 +523,12 @@ _MONEY = re.compile(r'(?:약\s?)?\d[\d,.]*\s?(?:조|억|兆|億|만)[\d,.조억�
 _NOT_OBJECT = re.compile(r'^(?:세계|국내|업계|역대|사상|창사|이래|이후|최초|최대|최고|첫|조기|초대형|대형|대규모|규모|상당|본격|본격화|추진|검토|공식화|논의|협상|협의|임박|완료|마무리|시작|돌입|'
                          r'개시|성공|체결|계약|결정|의결|발표|확정|공시|단독|신규|추가|연속|동시|차세대|신제품|제품|기업|업체|회사|사업|그룹|본사|현지|글로벌|시장|공략|확대|강화|개발|생산|양산|출하|인수|인수전|합병|'
                          r'합병설|인수설|수주|공급|기술|기술수출|기술이전|압수수색|과징금|부과|경찰|검찰|공정위|중수청|블룸버그|로이터|머스크|일론|이르면|빠르면|내달|다음|연내|연말|올해|내년|이번|이틀|오늘|미국|美|미|미서|미국서|중국|'
-                         r'中|일본|日|한국|韓|의혹|혐의|관련|특별위|특별위원회|양사|지분|전량|잭팟|잭폿|빅딜|메가|딜|세기|million|billion|trillion|USD|EUR|달러|유로|엔|위안|AI|및|등|위해|통해|에서|으로|직원|주주|주가|강세|특징주)$')
+                         r'中|일본|日|한국|韓|의혹|혐의|관련|공장|신공장|라인|생산라인|설비|시설|단지|캠퍼스|특별위|특별위원회|양사|지분|전량|잭팟|잭폿|빅딜|메가|딜|세기|million|billion|trillion|USD|EUR|달러|유로|엔|위안|AI|및|등|위해|통해|에서|으로|직원|주주|주가|강세|특징주)$')
 _COUNTRY = re.compile(r'^(?:미국|멕시코|캐나다|브라질|칠레|페루|아르헨티나|콜롬비아|파나마|필리핀|싱가포르|인도네시아|인도|베트남|태국|말레이시아|캄보디아|라오스|미얀마|방글라데시|파키스탄|대만|홍콩|몽골|호주|뉴질랜드|유럽|영국|'
                       r'프랑스|독일|이탈리아|스페인|포르투갈|네덜란드|벨기에|스위스|오스트리아|스웨덴|노르웨이|덴마크|핀란드|폴란드|체코|헝가리|루마니아|불가리아|그리스|우크라이나|튀르키예|터키|러시아|카자흐스탄|우즈베키스탄|'
                       r'투르크메니스탄|사우디|사우디아라비아|UAE|아랍에미리트|카타르|쿠웨이트|오만|바레인|이라크|이란|이스라엘|요르단|이집트|리비아|알제리|모로코|나이지리아|앙골라|가나|케냐|탄자니아|모잠비크|에티오피아|남아공|'
-                      r'중동|동남아|아시아|아프리카|남미|북미|중남미|해외|美|中|日)$')
+                      r'중동|동남아|아시아|아프리카|남미|북미|중남미|해외|텍사스|루이지애나|조지아|테네시|애리조나|오하이오|인디애나|미시간|켄터키|앨라배마|캘리포니아|플로리다|뉴욕|알래스카|온타리오|퀘벡|'
+                      r'美|中|日)$')
 # "멕시코서" is where, not what. A few things end in the same letter.
 _PLACE = re.compile(r'^(?!.*(?:센서|프로세서|보고서|계약서|각서|증서|문서|부서|도서)$)([가-힣]{2,}|UAE|美|中|日)서$')
 _CRIME = re.compile(r'배임|횡령|기술\s?유출|담합|뇌물|탈세|분식회계|주가조작|시세조종|부당거래|내부거래|입찰비리|중대재해|사망\s?사고')
@@ -629,8 +630,9 @@ def _event_line(label, event, hits, against=()):
         return label, hits   # these words already say what happened
     money = _won(hits)
     if label == '합병':
-        mates = Counter(name for text in texts for name, pattern in (*PARTNERS, ('스페이스X', re.compile('스페이스X'))) if pattern.search(text))
-        mate = next((name for name, n in mates.most_common(1) if n * 2 > len(texts)), None)
+        mates = {name: {outlet(row['host']) for row, text in hits if pattern.search(text)} for name, pattern in (*PARTNERS, ('스페이스X', re.compile('스페이스X')))}
+        mate = max(mates, key=lambda name: len(mates[name]))
+        mate = mate if len(mates[mate]) * 2 > len({outlet(row['host']) for row, _ in hits}) else None   # most newsrooms, not most titles
         state = _state('합병', [*hits, *(pair for pair in against if mate and mate in pair[1])])
         return (f'{_with(mate)} 합병 {state}'.strip(), hits) if mate else None
     if label == '압수수색':

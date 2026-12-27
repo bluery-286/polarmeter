@@ -218,13 +218,17 @@ def main():
     big, bigger = '한화오션, LNG 운반선 3조원 수주', '한화오션, LNG 운반선 5조원 수주'
     assert voices((one, big), (two, big), (three, bigger), (four, bigger)) == ['한화오션, LNG 운반선 수주'], 'two amounts are no agreement'
     assert lines(*['GS건설, 필리핀서 5719억원 수주'] * 3) == ['GS건설, 5719억원 수주'], 'a country is not what was won'
-    for title in ('GS건설, 멕시코서 5719억원 수주', 'GS건설, 멕시코에서 5719억원 수주', 'GS건설, 텍사스서 5719억원 수주', 'GS건설, 미국 텍사스서 5719억원 수주', 'GS건설, 카타르 5719억원 수주'):
+    for title in ('GS건설, 멕시코서 5719억원 수주', 'GS건설, 멕시코에서 5719억원 수주', 'GS건설, 텍사스서 5719억원 수주', 'GS건설, 미국 텍사스서 5719억원 수주', 'GS건설, 카타르 5719억원 수주', 'GS건설, 미국 텍사스 5719억원 수주'):
         assert lines(*[title] * 3) == ['GS건설, 5719억원 수주'], title
     assert lines(*['GS건설, 멕시코서 5719억원 규모 도로공사 수주'] * 3) == ['GS건설, 멕시코 도로공사 5719억원 수주']
     for amount in ('$500 million', 'US$500 million', '$1.2 billion', '$500M', '500 million 달러'):
         assert lines(*[f'GS건설, {amount} 수주'] * 3) == [], amount
         assert lines(*[f'한화오션, {amount} LNG 운반선 수주'] * 3) == ['한화오션, LNG 운반선 수주'], amount
     assert lines(*['삼성전자, 냉각업체 모덱서스 인수'] * 3) == ['삼성전자, 냉각업체 모덱서스 인수 추진'], 'an unknown state never sounds settled'
+    assert lines(*['SK하이닉스, 현지 공장 양산 돌입'] * 3) == [], 'a factory is not what it makes'
+    merger = '테슬라, {}와 합병 추진'
+    assert voices(*[(one, merger.format('스페이스X'))] * 3, (two, merger.format('오픈AI')), (three, merger.format('앤트로픽'))) == [], 'one newsroom is one vote'
+    assert voices(*[(host, merger.format('스페이스X')) for host in (one, two, three)]) == ['테슬라, 스페이스X와 합병 추진']
     fine = '카카오, 공정위 과징금 {}…매출 1조원'
     assert voices((one, fine.format('100억원')), (two, fine.format('120억원')), (three, fine.format('130억원'))) == [], 'revenue is not the fine'
     for title in ('카카오, 과징금 100억원 부과…매출 1조원', '매출 1조원 카카오, 100억원 과징금', '카카오, 매출 1조원에 과징금 100억원'):
