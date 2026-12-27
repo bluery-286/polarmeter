@@ -12,11 +12,13 @@ import argparse
 import copy
 import email.utils
 import hashlib
+import html
 import ipaddress
 import json
 import os
 import re
 import sys
+import unicodedata
 import tempfile
 import time
 import urllib.error
@@ -50,8 +52,8 @@ CRITICAL_NEWS_KEYWORDS = [
 ]
 
 CRITICAL_MARKET_MOVE_PATTERNS = [
-    re.compile(r'(나스닥|S&P500|S&P 500|코스피|코스닥)[^\n]{0,24}(2\.\d|[3-9])%[^\n]{0,12}(상승|급등|하락|급락|폭락)', re.I),
-    re.compile(r'(nasdaq|s&p\s*500|dow)[^\n]{0,24}(jumps?|surges?|rallies|plunges?|crashes?|drops?)[^\n]{0,24}(2\.\d|[3-9])%', re.I),
+    re.compile(r'(나스닥|S&P500|S&P 500|코스피|코스닥)[^\n]{0,24}?(?<![\d.])(2\.\d+|[3-9](?:\.\d+)?|[1-9]\d(?:\.\d+)?)%[^\n]{0,12}(상승|급등|하락|급락|폭락)', re.I),
+    re.compile(r'(nasdaq|s&p\s*500|dow)[^\n]{0,24}(jumps?|surges?|rallies|plunges?|crashes?|drops?)[^\n]{0,24}?(?<![\d.])(2\.\d+|[3-9](?:\.\d+)?|[1-9]\d(?:\.\d+)?)%', re.I),
     # 2026-11-24: "Nvidia Stock Rises 28% After Jensen Huang Reinstated" was a STANDARD card. A double-digit move
     # in an index heavyweight, or a 1,000-point Dow day, moves the whole market temperature.
     re.compile(r'(nvidia|apple|microsoft|alphabet|google|amazon|meta|tesla|broadcom|tsmc)[^\n]{0,30}'
@@ -1164,11 +1166,21 @@ def critical_market_event(headline: str) -> tuple[bool, str | None]:
     outlook_piece = re.search(r'내년|올해|전망|예상|\b(?:outlook|forecast|next\s+year)\b', headline, re.I)
     if not outlook_piece and any(keyword.lower() in text for keyword in CRITICAL_NEWS_KEYWORDS):
         return True, 'critical_keyword'
-    if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[:2]):
+    # 2026-12-01: the percent needs a number boundary — "코스피 1.25% 상승" read its last digit as "5%".
+    # 2026-12-01: "[뉴욕증시] AI주 반등에도…나스닥 지난달 3.77% 하락" was a top-three large_market_move card on a
+    # quiet day. A month's or a week's tally is not today's move.
+    if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[:2]) \
+            and not tally_not_today(headline) and not BIG_MOVE_NOT_TODAY.search(headline):
         return True, 'large_market_move'
     # The 11-24 heavyweight / 1,000-point patterns count only today's move ("falls 1,600 points in two sessions" is not).
     if any(pattern.search(headline) for pattern in CRITICAL_MARKET_MOVE_PATTERNS[2:]) and not BIG_MOVE_NOT_TODAY.search(headline) \
-            and not re.search(r'이번\s*주|주간|한\s*주|지난주|누적|연초|이후|만에|이틀|사흘', headline):
+            and not tally_not_today(headline) and not re.search(r'이번\s*주|주간|한\s*주|지난주|누적|연초|이후|만에|이틀|사흘', headline):
+        return True, 'large_market_move'
+    # 2026-11-24 14:31: KOSPI +7% ("코스피 '젠슨 황 복귀'에 급등...장중 5천 선 회복") was a STANDARD card under three
+    # oil stories, because a Korean wire often names no percent. An index named with 급등/폭등/급락/폭락 is
+    # today's big move unless it is a worry, a forecast, a question or a multi-day tally.
+    if KR_INDEX_STRONG_MOVE.search(headline) and not KR_INDEX_STRONG_MOVE_NOT_EVENT.search(headline) \
+            and not tally_not_today(headline):
         return True, 'large_market_move'
     return False, None
 
@@ -1200,116 +1212,117 @@ def google_news_url(query: str, *, hl: str = 'ko', gl: str = 'KR', ceid: str = '
     return f'https://news.google.com/rss/search?{params}'
 
 
+# 2.0.7 (형 12-13 "①+④"): 구글 뉴스·연합·NYT·MarketWatch·Yahoo·CNBC RSS는 약관상 개인·비상업용이라 끊었다
+# (out/growth-advice-20261213/polarmeter-news-license.md). 공개 캐시에는 저작권 부담이 없는 1차 자료만 싣는다.
+# - 미 연준: 웹사이트 정보는 퍼블릭 도메인, 출처 표기 권장 (federalreserve.gov/disclaimer.htm)
+# - 한국은행: 공공데이터 자유 이용, 출처가 한국은행임을 표시·가공 시 밝힘 (bok.or.kr 저작권 정책)
+# 언론사 기사 제목을 다시 넣으려면 약관 검토부터(2.0.8 후보: Brave·네이버 비저장 방식).
+OFFICIAL_RELEASE_PROVIDER = 'official-release'
 DEFAULT_FEEDS = [
     {
-        'sourceId': 'rss:google-news:macro-releases-kr',
-        'label': 'Google News RSS — 물가·고용·중앙은행 발표',
+        'sourceId': 'official:fed:press-all',
+        'label': '미 연준(Federal Reserve Board) — 보도자료',
+        'sourceName': '미 연준 보도자료',
+        'region': 'US',
+        'url': 'https://www.federalreserve.gov/feeds/press_all.xml',
+        'licenseNote': 'Federal Reserve Board press release title; public domain (federalreserve.gov/disclaimer.htm), cite the Board',
+    },
+    {
+        'sourceId': 'official:bok:press-all',
+        'label': '한국은행 — 보도자료(전체)',
+        'sourceName': '한국은행 보도자료',
         'region': 'KR',
-        'url': google_news_url('(소비자물가 OR CPI OR PCE OR 고용지표 OR 실업률 OR 한국은행 OR FOMC) (발표 OR 금리 OR 예상 OR 속보) when:1d -관련주 -추천주'),
-    },
-    {
-        'sourceId': 'rss:google-news:macro-releases-us',
-        'label': 'Google News RSS — Inflation employment and central bank releases',
-        'region': 'US',
-        'url': google_news_url('(CPI OR PCE OR payrolls OR unemployment OR FOMC) (release OR decision OR surprise OR inflation) when:1d -portfolio -dividend', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:policy-shocks-kr',
-        'label': 'Google News RSS — 관세·제재·시장 급변',
-        'region': 'KR',
-        'url': google_news_url('(관세 OR 수출통제 OR 제재 OR 휴전 OR 서킷브레이커 OR 환율급등) (발표 OR 합의 OR 발효 OR 철회 OR 속보) when:1d -관련주 -추천주'),
-    },
-    {
-        'sourceId': 'rss:google-news:energy-infrastructure-kr',
-        'label': 'Google News RSS — 에너지 시설·수송 사건',
-        'region': 'KR',
-        'url': google_news_url('(송유관 OR 정유시설 OR 유전 OR 해협 OR 항로) (피격 OR 공격 OR 중단 OR 봉쇄 OR 복구) when:1d -관련주 -추천주'),
-    },
-    {
-        'sourceId': 'rss:google-news:energy-infrastructure-us',
-        'label': 'Google News RSS — Energy infrastructure and transport',
-        'region': 'US',
-        'url': google_news_url('(pipeline OR refinery OR oilfield OR strait) (attack OR outage OR shutdown OR blockade OR restored) when:1d', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:market-context-kr',
-        'label': 'Google News RSS — 시장/환율/반도체',
-        'region': 'KR',
-        'url': google_news_url('코스피 OR 코스닥 OR 나스닥 OR S&P500 OR 원달러 OR 환율 OR 반도체 OR 외국인 OR 연준 OR FOMC OR VIX OR 유가 when:1d -부동산 -동탄 -관광 -굿즈'),
-    },
-    {
-        'sourceId': 'rss:google-news:kr-equity-close',
-        'label': 'Google News RSS — 한국장 마감/수급',
-        'region': 'KR',
-        'url': google_news_url('코스피 코스닥 증시 마감 외국인 기관 수급 환율 반도체 when:1d -추천주 -특징주 -부동산 -공모주'),
-    },
-    {
-        'sourceId': 'rss:google-news:kr-market-flow',
-        'label': 'Google News RSS — 한국장 수급/환율',
-        'region': 'KR',
-        'url': google_news_url('한국 증시 코스피 코스닥 외국인 순매수 순매도 환율 수급 when:1d -추천주 -특징주 -부동산'),
-    },
-    {
-        'sourceId': 'rss:google-news:kr-us-market-bridge',
-        'label': 'Google News RSS — 뉴욕증시/한국장 연결',
-        'region': 'KR',
-        'url': google_news_url('뉴욕증시 나스닥 S&P500 다우 선물 연준 금리 유가 when:1d -추천주 -부동산'),
-    },
-    {
-        'sourceId': 'rss:google-news:market-context-us-major',
-        'label': 'Google News RSS — US market translated',
-        'region': 'US',
-        'url': google_news_url('S&P 500 Nasdaq Dow futures Fed Treasury yield Wall Street stocks when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:us-stock-today',
-        'label': 'Google News RSS — US stock market today',
-        'region': 'US',
-        'url': google_news_url('stock market today S&P 500 Nasdaq Dow Wall Street stocks futures when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:market-context-us-macro',
-        'label': 'Google News RSS — global macro translated',
-        'region': 'US',
-        'url': google_news_url('(Fed OR FOMC OR Treasury OR dollar OR VIX OR oil) (markets OR decision OR yields OR inflation) when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:us-tech-semis',
-        'label': 'Google News RSS — US tech/semis translated',
-        'region': 'US',
-        'url': google_news_url('Nvidia chip stocks semiconductor Nasdaq S&P 500 market when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:google-news:us-market-leaders',
-        'label': 'Google News RSS — US market leaders translated',
-        'region': 'US',
-        'url': google_news_url('Nvidia Apple Microsoft Tesla earnings shares Nasdaq S&P 500 market when:1d -buy -dividend -portfolio', hl='en-US', gl='US', ceid='US:en'),
-    },
-    {
-        'sourceId': 'rss:marketwatch:topstories',
-        'label': 'MarketWatch Top Stories',
-        'region': 'US',
-        'url': 'https://feeds.content.dowjones.io/public/rss/mw_topstories',
-    },
-    {
-        'sourceId': 'rss:cnbc:finance',
-        'label': 'CNBC Finance',
-        'region': 'US',
-        'url': 'https://www.cnbc.com/id/10000664/device/rss/rss.html',
-    },
-    {
-        'sourceId': 'rss:nytimes:business',
-        'label': 'New York Times Business',
-        'region': 'US',
-        'url': 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
-    },
-    {
-        'sourceId': 'rss:yahoo-finance:us-market',
-        'label': 'Yahoo Finance RSS — US market ETFs',
-        'region': 'US',
-        'url': 'https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY,QQQ,SOXX,SMH&region=US&lang=en-US',
+        'url': 'https://www.bok.or.kr/portal/bbs/B0000552/news.rss?menuNo=200690',
+        'licenseNote': 'Bank of Korea press release title; public data, source shown as 한국은행',
     },
 ]
+
+
+
+# 2.0.7: 1차 자료(연준·한은 보도자료)는 언론 기사 제목용 거르기에 넣지 않는다. 그 거르기는 기사 문장에서
+# 방향·사건을 읽게 만들어져 있어서 'College Fed Challenge 수상'은 통과하고 국민소득·외환보유액은 잘랐다.
+# 시장에 직접 닿는 발표만 아래 목록으로 고르고, 제목은 원문(한은) 또는 정해 둔 우리말(연준)로, 왜 영향은 우리가 쓴다.
+OFFICIAL_RELEASE_MAX_AGE_HOURS = 72
+# 2.0.6 이하 앱은 공개 캐시에 뉴스(제목+주소)가 3건 미만이면 캐시 전체를 버린다(remoteCacheAdapter
+# assertSnapshotPolicy). 72시간 안 발표가 모자라면 규칙에 맞는 더 오래된 발표로 3건까지 채운다.
+# 2.0.7 앱은 72시간 넘은 것을 화면에서 숨긴다.
+OLD_APP_MIN_NEWS_ITEMS = 3
+OFFICIAL_RELEASE_RULES = [
+    # (출처 접두사, 원문 정규식, 우리말 제목(None이면 원문), category, 왜 영향)
+    ('official:fed', r'\bFOMC statement\b', '미 연준, FOMC 금리 결정 발표', 'central_bank',
+     '미국 기준금리 결정은 달러와 금리를 거쳐 다음 날 한국장 외국인 수급에 영향을 줘요.'),
+    ('official:fed', r'economic projections', '미 연준, FOMC 경제 전망(점도표) 공개', 'central_bank',
+     '연준 위원들이 보는 앞으로의 금리 길이라 미국 금리와 성장주 흐름에 영향을 줘요.'),
+    ('official:fed', r'^Minutes of the Federal Open Market Committee', '미 연준, FOMC 의사록 공개', 'central_bank',
+     '지난 회의에서 위원들이 금리를 어떻게 봤는지 드러나 미국 금리 기대가 움직일 수 있어요.'),
+    ('official:fed', r'\bBeige Book\b', '미 연준, 베이지북(지역 경기 보고서) 공개', 'macro',
+     '미국 경기가 식는지 데워지는지 연준이 보는 근거라 금리 기대에 영향을 줘요.'),
+    ('official:bok', r'통화정책방향|기준금리', None, 'central_bank',
+     '한국 기준금리 결정은 원화 가치와 은행·성장주 흐름에 바로 닿아요.'),
+    ('official:bok', r'금융통화위원회.*의사록|의사록', None, 'central_bank',
+     '금통위원들이 금리를 어떻게 봤는지 드러나 다음 결정 기대가 움직일 수 있어요.'),
+    ('official:bok', r'국제금융.*외환시장 동향', None, 'macro',
+     '환율과 외국인 자금 흐름을 한국은행이 정리한 자료라 원/달러 흐름을 볼 때 써요.'),
+    ('official:bok', r'^\d{4}년 \d{1,2}월 금융시장 동향', None, 'macro',
+     '지난달 주가·금리·환율 흐름을 한국은행이 숫자로 정리한 자료예요.'),
+    ('official:bok', r'국제수지', None, 'macro',
+     '경상수지는 원화 가치와 외국인 수급에 영향을 줘요.'),
+    ('official:bok', r'외환보유액', None, 'macro',
+     '외환보유액은 환율이 크게 흔들릴 때 버틸 힘을 보여 줘요.'),
+    ('official:bok', r'국민소득|경제성장률|GDP', None, 'macro',
+     '성장률은 기업 실적 기대와 금리 길에 함께 영향을 줘요.'),
+    ('official:bok', r'소비자물가|생산자물가|물가상황점검|물가 상황', None, 'macro',
+     '물가 흐름은 한국은행 금리 결정의 핵심 재료예요.'),
+]
+OFFICIAL_CATEGORY_LABEL = {'central_bank': '중앙은행', 'macro': '매크로'}
+
+
+def official_release_card(item: dict[str, Any], safe_url: str, *, ignore_age: bool = False) -> tuple[dict[str, Any] | None, str]:
+    source_id = str(item.get('sourceId') or '')
+    headline = html.unescape(str(item.get('headline') or '')).strip()
+    published_dt = parse_utc(item.get('publishedAt'))
+    if not published_dt:
+        return None, 'MISSING_PUBLISHED_AT'
+    age_hours = (current_time() - published_dt).total_seconds() / 3600.0
+    if age_hours > OFFICIAL_RELEASE_MAX_AGE_HOURS and not ignore_age:
+        return None, 'OFFICIAL_RELEASE_STALE'
+    if age_hours < -0.25:
+        return None, 'OFFICIAL_RELEASE_FUTURE'
+    for prefix, pattern, ko_title, category, why in OFFICIAL_RELEASE_RULES:
+        if not source_id.startswith(prefix) or not re.search(pattern, headline, re.I):
+            continue
+        english = source_id.startswith('official:fed')
+        display = ko_title or re.sub(r'^\[(?:보도자료|보도참고자료)\]\s*', '', headline)
+        target = 'us' if english else 'kr'
+        return {
+            'headline': display,
+            'displayHeadline': display,
+            'originalHeadline': headline if english else None,
+            'language': 'en' if english else 'ko',
+            'translationNote': '미 연준 원문 제목을 우리말로 옮겼어요.' if english else None,
+            'sourceName': item.get('sourceName') or ('미 연준 보도자료' if english else '한국은행 보도자료'),
+            'publishedAt': item.get('publishedAt'),
+            'url': safe_url,
+            'impactTarget': target,
+            'impactTone': 'neutral',
+            'category': category,
+            'categoryLabel': OFFICIAL_CATEGORY_LABEL[category],
+            'tags': ['금리'] if category == 'central_bank' else ['경제 지표'],
+            'relatedFactors': ['rates'] if category == 'central_bank' else ['macro'],
+            'whyImportant': why,
+            'scoreAnchor': 'official_release_v1',
+            'qualityScore': 1.0,
+            'marketImpactScore': 80.0 if category == 'central_bank' else 60.0,
+            'marketImpactComponents': {'officialRelease': True},
+            'critical': False,
+            'criticalReason': None,
+            'priorityTier': 'STANDARD',
+            'sourceId': source_id,
+            'region': item.get('region') or ('US' if english else 'KR'),
+            'provider': item.get('provider') or OFFICIAL_RELEASE_PROVIDER,
+            'licenseNote': item.get('licenseNote'),
+        }, 'PASS'
+    return None, 'OFFICIAL_RELEASE_NOT_MARKET'
 
 
 def clean_text(value: str | None) -> str:
@@ -1322,6 +1335,35 @@ def clean_text(value: str | None) -> str:
 
 def has_korean(value: str) -> bool:
     return bool(re.search(r'[가-힣]', value))
+
+
+def source_name_is_ko_or_en(name: str | None) -> bool:
+    """News 12-04: "شبكة تواصل الإخبارية" (Arabic) as the source flipped the whole card meta line right-to-left.
+
+    The app is Korean/English only: a source name may use Hangul, Latin letters, digits and punctuation.
+    Hanja is allowed only beside Hangul or Latin (e.g. "美 경제"); Arabic, Hebrew, Cyrillic, Thai, kana and
+    other scripts mean a feed outlet we cannot show or vouch for.
+    """
+    text = str(name or '')
+    has_ko_or_latin = False
+    has_cjk = False
+    for char in text:
+        # Codex 12-04: a direction control (U+202E, U+2067…) can reorder a Latin name just as well; no outlet needs one.
+        if unicodedata.category(char) == 'Cf':
+            return False
+        if not char.isalpha():
+            continue
+        if ('a' <= char.lower() <= 'z') or '\uac00' <= char <= '\ud7a3' or '\u1100' <= char <= '\u11ff' or '\u3130' <= char <= '\u318f':
+            has_ko_or_latin = True
+            continue
+        if '\u00c0' <= char <= '\u024f':  # accented Latin (Le Monde, Börse)
+            has_ko_or_latin = True
+            continue
+        if '\u4e00' <= char <= '\u9fff':
+            has_cjk = True
+            continue
+        return False
+    return has_ko_or_latin or not has_cjk
 
 
 def is_specific_korean_market_headline(value: str | None) -> bool:
@@ -1659,6 +1701,24 @@ BIG_MOVE_INDICES = [
 BIG_MOVE_UP = r'surg\w*|soar\w*|jump\w*|ris(?:e|es|ing)|rose|rall\w*|rebound\w*|climb\w*|gain\w*|spik\w*|leap\w*|skyrocket\w*|take\s+off|takes\s+off|took\s+off|lifts?|higher|\bup\b'
 BIG_MOVE_DOWN = r'plung\w*|slip\w*|plummet\w*|tumbl\w*|crash\w*|sink\w*|sank|slid\w*|slump\w*|fall\w*|fell|drop\w*|sell-?off|declin\w*|lower|\bdown\b|\boff\b'
 # A move "in two sessions", "since the scandal" or "this week" is not today's move; an offer or talks are not the event.
+KR_INDEX_STRONG_MOVE = re.compile(r'(코스피|코스닥|나스닥|다우|S&P\s*500)[^\n]{0,24}?(급등|폭등|급락|폭락)(?!주|세\s*(?:전환|가능))')
+KR_INDEX_STRONG_MOVE_NOT_EVENT = re.compile(
+    r'우려|경고|가능성|전망|예상|공포|대비|시나리오|할까|하나|\?|이번\s*주|주간|한\s*주|지난주|누적|연초|이후|만에|이틀|사흘|'
+    r'지난해|작년|역대|과거|때처럼|당시|선물|급등주|급락주')
+MULTI_PERIOD_TALLY = re.compile(
+    r'지난\s*달|지난\s*주|이번\s*주|이번\s*달|이달|한\s*달|월간|주간|\d{1,2}\s*월\s*(?:한\s*달|들어|중|간)|누적|연초|연간|'
+    r'올\s*들어|올해\s*들어|\d+\s*거래일|\d+\s*(?:일|주|개월)\s*(?:연속|만에|째)|이틀|사흘|나흘|'
+    r'\bfor\s+the\s+(?:month|week|year|quarter)\b|\bin\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)\b',
+    re.I)
+# A headline that says it is today's session keeps its daily move even when it compares it with a month
+# ("코스피 오늘 3% 상승, 11월 중 최대 상승폭", "Nasdaq jumps 3% today, its best daily gain in November").
+CURRENT_SESSION_MOVE = re.compile(r'오늘|장중|하루\s*새|하루\s*만에|일일|\btoday\b|\bintraday\b|\bdaily\s+(?:gain|drop|loss|move)', re.I)
+
+
+def tally_not_today(headline: str) -> bool:
+    return bool(MULTI_PERIOD_TALLY.search(headline)) and not CURRENT_SESSION_MOVE.search(headline)
+
+
 BIG_MOVE_NOT_TODAY = re.compile(
     r'\bsince\b|\bin\s+(?:two|three|four|five|\d+)\s+(?:sessions|days|weeks|months)|\bover\s+(?:the\s+)?(?:past|last)\b|'
     r'this\s+week|last\s+week|for\s+the\s+week|\bweekly\b|\bmonthly\b|year[-\s]to[-\s]date|\bytd\b|\bso\s+far\b|'
@@ -1747,6 +1807,9 @@ def english_big_move_fact_headline(headline: str) -> str | None:
         return min(found)[2]
 
     for index, clause in enumerate(clauses):
+        # 2026-11-24: "Nasdaq futures tripped a circuit breaker built for market crashes as Jensen Huang returned"
+        # became "나스닥 선물 급락" on a +7% day. What a safeguard is "built for" is not the move.
+        clause = re.sub(r'\b(?:built|designed|meant|made|created)\s+(?:for|to\s+\w+)\s+(?:\w+\s+){0,2}?(?:crash\w*|plung\w*|sell-?offs?|panics?)', '', clause, flags=re.I)
         cl = clause.lower()
         subject = subject_of(cl)
         if subject is None or subject in used:
@@ -1759,6 +1822,9 @@ def english_big_move_fact_headline(headline: str) -> str | None:
                 clause, cl = f'{clause} {follow}', f'{cl} {follow.lower()}'
                 direction = _big_move_direction(cl)
         if direction is None:
+            if subject.endswith('선물') and re.search(r'circuit\s+breakers?|\bhalt\w*|limit[-\s]up|limit[-\s]down|trading\s+(?:pause|stop)', cl):
+                moves.append(f'{subject} 서킷브레이커 발동')
+                used.add(subject)
             continue
         amount = _big_move_amount(clause)
         if amount:
@@ -2045,7 +2111,8 @@ def looks_suspicious_headline(title: str, reference: dict[str, float] | None = N
             return True
     # A headline claiming a domestic index moved 5%+ needs the previous public move to back it: on a real
     # 5% day (11-10: 매수 사이드카) the previous snapshot already shows a 3%+ move.
-    big_move = re.search(r'(코스피|코스닥)[^\n]{0,24}([5-9](?:\.\d+)?)\s*[%％][^\n]{0,12}(급등|급락|폭등|폭락|급반등|↑|↓)|'
+    # 2026-12-01: "코스피, 외국인 '사자'에 2%대 상승…SK하닉 5%↑" — the 5% after "…" is SK hynix, not KOSPI.
+    big_move = re.search(r'(코스피|코스닥)[^\n…|]{0,24}?(?<![\d.])([5-9](?:\.\d+)?)\s*[%％][^\n]{0,12}(급등|급락|폭등|폭락|급반등|↑|↓)|'
                          r'([5-9](?:\.\d+)?)\s*[%％]\s*(?:대\s*)?(?:급등|급락|폭등|폭락|급반등)', title)
     if big_move and re.search(r'코스피|코스닥|kospi|kosdaq', title, re.I):
         backed = any(abs(levels.get(f'{name}_pct') or 0) >= 3 for name in ('kospi', 'kosdaq'))
@@ -2994,10 +3061,7 @@ def _fetch_feed_once(feed: dict[str, str], *, timeout: int, limit: int) -> dict[
             title = clean_text(node.findtext('title'))
             link = safe_public_news_url(clean_text(node.findtext('link')))
             published_at = parse_date(node.findtext('pubDate'))
-            if feed['sourceId'].startswith('rss:google-news'):
-                title, source_name = split_google_news_source(title, 'Google News RSS')
-            else:
-                source_name = feed.get('label', 'RSS').split('—')[0].strip()
+            source_name = feed.get('sourceName') or feed.get('label', 'RSS').split('—')[0].strip()
             if not title or not link:
                 continue
             dedupe_key = title.lower()
@@ -3011,8 +3075,8 @@ def _fetch_feed_once(feed: dict[str, str], *, timeout: int, limit: int) -> dict[
                 'url': link,
                 'sourceId': feed['sourceId'],
                 'region': feed.get('region') or ('US' if 'us' in feed['sourceId'] else 'KR'),
-                'provider': 'public-rss',
-                'licenseNote': 'public RSS headline cache only; no body or image scraping',
+                'provider': OFFICIAL_RELEASE_PROVIDER if feed['sourceId'].startswith('official:') else 'public-rss',
+                'licenseNote': feed.get('licenseNote') or 'public RSS headline cache only; no body or image scraping',
             })
         # RSS ordering is not a freshness contract. Inspect the already bounded
         # response before applying the per-feed cap, otherwise late-listed
@@ -3122,6 +3186,84 @@ def headline_state(item: dict[str, Any]) -> frozenset[str]:
     return frozenset(name for name, pattern in HEADLINE_STATE_MARKERS.items() if pattern.search(text))
 
 
+# "…관건"- IBK / "…" -하나증권: a quoted house view ends with the house name after a dash.
+REPORT_ATTRIBUTION = re.compile(r'["”\'’]\s*[-–—]\s*([A-Za-z가-힣&][A-Za-z0-9가-힣&.\s]{0,15}?)\s*$')
+# A figure with its unit ("310억", "16조원", "25bp", "0.67%") names one fact; bare numbers ("나스닥100", "21일") do not.
+HEADLINE_FIGURE = re.compile(r'(\d[\d,]*(?:\.\d+)?)\s*(조|억|만|bp|%|달러|원|배)', re.I)
+# A date in the headline ("10일", "12월", "12/17") is part of the fact: two calls for different days are two updates.
+HEADLINE_DATE = re.compile(r'(\d{1,2})\s*(월|일)(?![가-힣])|(\d{1,2})\s*/\s*(\d{1,2})(?!\d)')
+# What a story is about: a market, index or asset. Stories that share a figure but not this are different stories
+# (Codex 12-04: "코스피 0.67% 상승…" and "코스닥 0.67% 상승…" are two updates).
+HEADLINE_SUBJECT = re.compile(
+    r'코스피|코스닥|나스닥|다우|s\s*&\s*p|닛케이|니케이|항셍|상하이|선전|대만|유로\s*스톡스|닥스|러셀|필라델피아|반도체지수|'
+    r'원\s*/\s*달러|원·달러|원달러|환율|엔화|위안|유로화|달러인덱스|달러화|국채|국고채|금리|유가|wti|브렌트|금값|금\s*가격|은값|구리|'
+    r'비트코인|이더리움|kospi|kosdaq|nasdaq|dow|nikkei|hang\s*seng|treasur(?:y|ies)|yields?|oil|gold|bitcoin', re.I)
+INDEX_NAME_NUMBER = re.compile(r's\s*&\s*p\s*500|sp500|나스닥\s*100|nasdaq\s*100|코스피\s*200|kospi\s*200|러셀\s*2000|russell\s*2000', re.I)
+
+
+def report_attribution(item: dict[str, Any]) -> str | None:
+    text = str(item.get('originalHeadline') or item.get('headline') or item.get('displayHeadline') or '')
+    match = REPORT_ATTRIBUTION.search(text)
+    return re.sub(r'\s+', '', match.group(1)).lower() if match else None
+
+
+def headline_figures(item: dict[str, Any]) -> frozenset[str]:
+    text = f"{item.get('displayHeadline') or item.get('headline') or ''} {item.get('originalHeadline') or ''}"
+    text = INDEX_NAME_NUMBER.sub(' ', text)
+    return frozenset(f"{number.replace(',', '')}{unit.lower()}" for number, unit in HEADLINE_FIGURE.findall(text))
+
+
+def headline_dates(item: dict[str, Any]) -> frozenset[str]:
+    text = f"{item.get('displayHeadline') or item.get('headline') or ''} {item.get('originalHeadline') or ''}"
+    dates = set()
+    for day, unit, month, mday in HEADLINE_DATE.findall(text):
+        dates.add(f'{int(day)}{unit}' if day else f'{int(month)}/{int(mday)}')
+    return frozenset(dates)
+
+
+def headline_subjects(item: dict[str, Any]) -> frozenset[str]:
+    text = f"{item.get('displayHeadline') or item.get('headline') or ''} {item.get('originalHeadline') or ''}"
+    text = INDEX_NAME_NUMBER.sub(lambda m: re.sub(r'\d+', '', m.group(0)), text)
+    return frozenset(re.sub(r'\s+', '', m.group(0)).lower() for m in HEADLINE_SUBJECT.finditer(text))
+
+
+def subjects_agree(item: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Same market/asset, or one copy leaves it out ("FOMC 인상 선반영" vs "FOMC 금리 인상 선반영"); never two different ones."""
+    subjects, other_subjects = headline_subjects(item), headline_subjects(other)
+    return subjects <= other_subjects or other_subjects <= subjects
+
+
+def same_report_or_event(item: dict[str, Any], tokens: set[str], other: dict[str, Any], other_tokens: set[str]) -> bool:
+    """News 12-04: two outlets' copies of one report or one event, worded differently.
+
+    - The same house's quoted view ("…선반영…점도표"- IBK in 이데일리 and 한국경제): same attribution and
+      three or more shared words. One copy may leave out a figure ("25bp"), never state a different one.
+    - The same event with its own figure ("310억 달러" 관세 환급 소송, "16조원" 나스닥100 편입): a shared
+      figure-with-unit, no conflicting figure, and three or more shared words.
+    Direction/stage markers must still agree (checked by the caller).
+    """
+    figures, other_figures = headline_figures(item), headline_figures(other)
+    if not (figures <= other_figures or other_figures <= figures):
+        return False
+    # Codex 12-04: "…12월 10일" and "…12월 17일" from the same house are two calls; a copy may leave a date out.
+    dates, other_dates = headline_dates(item), headline_dates(other)
+    if not (dates <= other_dates or other_dates <= dates):
+        return False
+    words = {token for token in tokens if not token[0].isdigit()}
+    other_words = {token for token in other_tokens if not token[0].isdigit()}
+    shared_words = words & other_words
+    attribution = report_attribution(item)
+    if attribution and attribution == report_attribution(other):
+        shared_words.discard(attribution)
+        return len(shared_words) >= 3
+    # "2%" or "3배" alone recurs across unrelated wraps; an amount ("310억") or a decimal rate ("0.67%") does not.
+    distinctive = {figure for figure in figures & other_figures if not re.fullmatch(r'\d{1,2}(?:%|배)', figure)}
+    # A shared figure only names one event when the stories are about the same market or asset (Codex 12-04).
+    if not subjects_agree(item, other):
+        return False
+    return bool(distinctive) and len(shared_words) >= 3
+
+
 def collapse_near_duplicate_headlines(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """Keep one card per reported event: same-day reports sharing most salient words."""
     kept: list[tuple[dict[str, Any], set[str]]] = []
@@ -3143,12 +3285,18 @@ def collapse_near_duplicate_headlines(items: list[dict[str, Any]]) -> tuple[list
                 continue
             if not other_tokens:
                 continue
+            if state != headline_state(other):
+                continue  # e.g. 상승 출발 vs 하락 마감: an opening and a closing observation
+            if not subjects_agree(item, other):
+                continue  # 코스피 vs 코스닥 with the same wording are two markets' updates (Codex 12-04)
+            if same_report_or_event(item, tokens, other, other_tokens):
+                duplicate = True
+                other['relatedReportCount'] = int(other.get('relatedReportCount') or 1) + 1
+                break
             numbers = {token for token in tokens if token[0].isdigit()}
             other_numbers = {token for token in other_tokens if token[0].isdigit()}
             if numbers != other_numbers:
                 continue  # different counts, rates or dates are different updates
-            if state != headline_state(other):
-                continue  # e.g. 상승 출발 vs 하락 마감: an opening and a closing observation
             shared = tokens & other_tokens
             smaller = min(len(tokens), len(other_tokens)) or 1
             if len(shared) >= 5 and len(shared) / smaller >= 0.7:
@@ -3189,11 +3337,15 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
     seen: set[str] = set()
     seen_display_headlines: set[str] = set()
     filtered_reasons: dict[str, int] = {}
+    official_reserve: list[dict[str, Any]] = []
     for result in feed_results:
         for item in result.get('items', []):
             headline = item['headline']
             if looks_suspicious_headline(headline):
                 filtered_reasons['SUSPICIOUS_HEADLINE'] = filtered_reasons.get('SUSPICIOUS_HEADLINE', 0) + 1
+                continue
+            if not source_name_is_ko_or_en(item.get('sourceName')):
+                filtered_reasons['NON_KO_EN_SOURCE_NAME'] = filtered_reasons.get('NON_KO_EN_SOURCE_NAME', 0) + 1
                 continue
             safe_url = safe_public_news_url(item.get('url'))
             if not safe_url:
@@ -3204,6 +3356,17 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
                 filtered_reasons['DUPLICATE'] = filtered_reasons.get('DUPLICATE', 0) + 1
                 continue
             seen.add(key)
+            if str(item.get('sourceId') or '').startswith('official:'):
+                card, reason = official_release_card(item, safe_url)
+                if card is None:
+                    filtered_reasons[reason] = filtered_reasons.get(reason, 0) + 1
+                    if reason == 'OFFICIAL_RELEASE_STALE':
+                        old_card, _ = official_release_card(item, safe_url, ignore_age=True)
+                        if old_card is not None:
+                            official_reserve.append(old_card)
+                else:
+                    out.append(card)
+                continue
             relevance, reason = classify_relevance(headline, item.get('sourceName') or result.get('label') or 'RSS', item.get('publishedAt'))
             if not relevance:
                 filtered_reasons[reason] = filtered_reasons.get(reason, 0) + 1
@@ -3348,7 +3511,7 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
                 'priorityTier': 'CRITICAL' if energy_critical(headline) else relevance.get('priorityTier') or ('CRITICAL' if relevance.get('critical') else 'STANDARD'),
                 'sourceId': item.get('sourceId') or result.get('sourceId'),
                 'region': item.get('region') or result.get('region') or ('US' if relevance['impactTarget'] == 'us' else 'KR'),
-                'provider': 'public-rss',
+                'provider': item.get('provider') or 'public-rss',
                 'licenseNote': item.get('licenseNote') or 'public RSS headline cache only; no body or image scraping',
             })
     def sort_key(item: dict[str, Any]) -> tuple[int, int, float, float, int]:
@@ -3505,6 +3668,17 @@ def normalize_items(feed_results: list[dict[str, Any]], max_items: int) -> tuple
                 seen_balanced.add(key)
                 break
     selected = sorted(balanced[:max_items], key=sort_key, reverse=True)
+    if len(selected) < OLD_APP_MIN_NEWS_ITEMS and official_reserve:
+        taken = {item.get('url') for item in selected}
+        for old_card in sorted(official_reserve, key=lambda c: str(c.get('publishedAt') or ''), reverse=True):
+            if len(selected) >= OLD_APP_MIN_NEWS_ITEMS:
+                break
+            if old_card.get('url') in taken:
+                continue
+            taken.add(old_card.get('url'))
+            old_card.setdefault('issueClusterKey', issue_cluster_key(old_card))
+            selected.append(old_card)
+            filtered_reasons['OFFICIAL_RELEASE_OLD_APP_PAD'] = filtered_reasons.get('OFFICIAL_RELEASE_OLD_APP_PAD', 0) + 1
     return selected, {
         'filteredReasons': filtered_reasons,
         'filteredOutCount': sum(filtered_reasons.values()),
@@ -3606,7 +3780,11 @@ def issue_cluster_key(item: dict[str, Any]) -> str:
         return 'issue:us_index_market_wrap'
     if re.search(r'(sk\s*하이닉스|하이닉스|삼성전자|삼성)', raw, re.I) and re.search(r'(시총|1위|대장주|왕좌|반도체\s*랠리)', raw, re.I):
         return 'issue:kr_semiconductor_leadership'
-    if re.search(r'(코스피|코스닥|한국\s*증시|국내\s*증시)', raw, re.I) and re.search(r'(마감|개장|수급|외국인|기관|환율|최고치|숨고르기|급등|급락|폭락|추락|반등|회복|상승|하락|약세|강세|조정|\d[\d,]*선)', raw, re.I):
+    # 2026-12-01 13:52: "하나증권 '반도체株 내년 1분기까지 반등…코스피 상단 8500'" joined the KOSPI wrap group and,
+    # one card per tone, took the rising slot from "코스피, 외국인 '사자'에 2%대 상승" on a +2.2% day.
+    # A house outlook (next year, target band) is not today's market report.
+    if re.search(r'(코스피|코스닥|한국\s*증시|국내\s*증시)', raw, re.I) and re.search(r'(마감|개장|수급|외국인|기관|환율|최고치|숨고르기|급등|급락|폭락|추락|반등|회복|상승|하락|약세|강세|조정|\d[\d,]*선)', raw, re.I) \
+            and not kr_wrap_is_outlook(raw):
         return 'issue:kr_market_flow'
     stop_words = {'기사', '뉴스', '오늘', '관련', '소개한', '집중조명'}
     tokens = [token for token in text.split() if len(token) >= 2 and token not in stop_words]
@@ -3638,7 +3816,8 @@ def news_dedupe_key(item: dict[str, Any]) -> str:
     if url:
         parsed = urllib.parse.urlparse(url)
         params = urllib.parse.parse_qs(parsed.query)
-        article_id = (params.get('url') or params.get('u') or [''])[0]
+        # 2.0.7: 한국은행 보도자료는 모두 .../view.do?nttId=… 라서 경로만 보면 전부 '중복'으로 잘렸다.
+        article_id = (params.get('url') or params.get('u') or params.get('nttid') or [''])[0]
         if article_id:
             return f'url:{article_id.lower()}'
         if parsed.netloc and parsed.path and parsed.path != '/':
@@ -3737,6 +3916,16 @@ def russia_ukraine_ceasefire_issue_key(item: dict[str, Any]) -> str | None:
 
 MAX_CARDS_PER_CATEGORY = 8
 MAX_CARDS_PER_SOURCE = 3
+KR_WRAP_OUTLOOK = re.compile(r'내년|상단|하단|목표\s*(?:치|지수)|밴드|센터장|하우스\s*뷰|연간\s*전망|\d{4}\s*년\s*전망')
+# Codex #87: "내년 수요 기대에 코스피 2% 상승 마감" is today's wrap that only cites next year as a driver.
+# A headline that reports today's realized move stays in the KOSPI wrap group.
+# Codex #88: "내년 코스피 10% 상승 전망" - a percentage followed by a projection word is a forecast, not today's move.
+KR_WRAP_REALIZED = re.compile(r'마감|장\s*중|출발|개장|\d+(?:\.\d+)?\s*%\s*(?:대\s*)?(?:상승|하락|급등|급락|오름|내림|↑|↓)'
+                              r'(?!\s*(?:을|를|도|이|가)?\s*(?:전망|예상|관측|가능|목표|기대|여력|할|한다|하리|예측|점쳐))')
+
+
+def kr_wrap_is_outlook(raw: str) -> bool:
+    return bool(KR_WRAP_OUTLOOK.search(raw)) and not KR_WRAP_REALIZED.search(raw)
 MARKET_WRAP_KEYS = {'issue:us_index_market_wrap', 'issue:kr_market_flow'}
 MARKET_WRAP_RECENT_HOURS = 3.0
 MARKET_WRAP_SCORE_FLOOR = 90.0

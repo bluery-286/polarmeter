@@ -18,16 +18,19 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 import polarmeter_coach_brief as coach_brief
+import polarmeter_move_cause as move_cause
 from polarmeter_http_retry import with_retry
 import polarmeter_evening_brief as evening_brief
+import polarmeter_week_outlook as week_outlook
 import polarmeter_morning_forecast as morning_forecast
 import polarmeter_push_outbox as push_outbox
 import polarmeter_score_core_v3 as v3
+import polarmeter_thermo as thermo
 
 KST = ZoneInfo('Asia/Seoul')
 YAHOO_DAILY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1y&interval=1d'
 NAVER_FLOW_URL = 'https://m.stock.naver.com/api/index/{market}/trend?bizdate={day}'
-NAVER_PRICE_URL = 'https://m.stock.naver.com/api/index/{market}/price?pageSize=2&page=1'
+NAVER_PRICE_URL = 'https://m.stock.naver.com/api/index/{market}/price?pageSize=5&page=1'
 NAVER_DAILY_PRICE_URL = 'https://m.stock.naver.com/api/index/{market}/price?pageSize={size}&page=1'
 NAVER_DAILY_PAGE_SIZE = 60  # the endpoint refuses 100
 NAVER_PRICE_SOURCE = 'naver_index_price'
@@ -36,7 +39,7 @@ REQUEST_HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; PolarMeterCache/1.0)'
 FLOW_RETENTION_SESSIONS = 80
 FLOW_BACKFILL_PER_RUN = 25
 FLOW_SETTLE_TIME_KST = (15, 40)
-PREVIOUS_CLOSE_TOLERANCE = 0.003
+PREVIOUS_CLOSE_TOLERANCE = 0.005  # index points: Naver rounds to 0.01, Yahoo carries float noise
 FLOW_SOURCE_ID = 'public-investor-flow-delayed'
 
 Fetch = Callable[[str], Any]
@@ -72,6 +75,16 @@ def series_from_chart(payload: dict[str, Any]) -> v3.Series | None:
     zone = ZoneInfo(str(meta.get('exchangeTimezoneName') or 'UTC'))
     stamps = result.get('timestamp') or []
     closes = ((result.get('indicators', {}).get('quote') or [{}])[0]).get('close') or []
+    # 2026-12-12: ETF(SPY·SOXX·EWY·HYG 등)는 배당락일에 비수정 종가가 분배금만큼 떨어져 하락처럼 읽혔다.
+    # 일봉에 배당 수정 종가(adjclose)가 같은 길이로 있으면 그것을 쓴다. 가장 최근 봉의 수정 종가는 실제 종가와 같아
+    # 아래의 지연 시세(오늘 값)와 이어 붙여도 수익률이 맞다. 지수(^KS11 등)는 두 값이 같아 바뀌는 것이 없다.
+    adjusted = ((result.get('indicators', {}).get('adjclose') or [{}])[0]).get('adjclose') or []
+    # 12-12 애착이 검수: 수정 종가가 일부 봉에서만 비면 비수정 값과 섞여 가짜 급등락이 생긴다. 종가가 있는 봉마다
+    # 수정 종가도 다 있을 때만 바꾸고, 하나라도 비면 전체를 비수정 종가로 둔다(섞지 않음).
+    if (len(adjusted) == len(closes)
+            and any(number(value) is not None for value in adjusted)
+            and all(number(adj) is not None for adj, raw in zip(adjusted, closes) if number(raw) is not None)):
+        closes = list(adjusted)
     points = {}
     for ts, close in zip(stamps, closes):
         points[datetime.fromtimestamp(float(ts), zone).date().isoformat()] = number(close)
@@ -170,9 +183,15 @@ def flows_by_date(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def naver_previous_close(market: str, session_day: str, fetch: Fetch = fetch_json) -> float | None:
     """Official close of the session before `session_day`, from Naver's daily rows."""
     rows = fetch(NAVER_PRICE_URL.format(market=market))
-    if not isinstance(rows, list) or len(rows) < 2 or rows[0].get('localTradedAt') != session_day:
+    if not isinstance(rows, list):
         return None
-    return number(rows[1].get('closePrice'))
+    # Newest first. The day need not be the first row: just after 09:00 Naver already lists today
+    # while the delayed quote is still yesterday's, and the change must not fall back to Yahoo's base.
+    for row, before in zip(rows, rows[1:]):
+        if row.get('localTradedAt') == session_day:
+            close = number(before.get('closePrice'))
+            return close if close and close > 0 and str(before.get('localTradedAt') or '9') < session_day else None
+    return None
 
 
 def naver_kospi_prices(rows: Any) -> dict[str, dict[str, Any]]:
@@ -229,10 +248,11 @@ def fetch_kospi_daily(fetch: Fetch = fetch_json, market: str = 'KOSPI') -> dict[
 
 
 def cross_check_kr_previous_close(signals: dict[str, Any], now: datetime, fetch: Fetch = fetch_json) -> list[dict[str, Any]]:
-    """Recompute KOSPI/KOSDAQ change from the official previous close when the quote's base is off.
+    """Recompute KOSPI/KOSDAQ change from the official previous close whenever the quote's base differs.
 
     2026-11-04: a missing Yahoo bar made the base the 11/02 close and published a
-    flat open as -3.54%. The check only applies to a quote dated today in KST.
+    flat open as -3.54%. 2026-12-23: Yahoo's 12/22 close was 6.2 points low, so +0.97% was
+    published as +1.09%. The base is the session before the quote's own KST date.
     """
     applied = []
     for key, market in (('kospi', 'KOSPI'), ('kosdaq', 'KOSDAQ')):
@@ -248,7 +268,7 @@ def cross_check_kr_previous_close(signals: dict[str, Any], now: datetime, fetch:
             continue
         if value is None or official is None:
             continue
-        if base is not None and abs(base / official - 1) <= PREVIOUS_CLOSE_TOLERANCE:
+        if base is not None and abs(base - official) <= PREVIOUS_CLOSE_TOLERANCE:
             continue
         signal['previousClose'] = official
         signal['change'] = value - official
@@ -359,12 +379,18 @@ def apply_v3_layers(snapshot: dict[str, Any], previous_public: dict[str, Any] | 
                                    'reason': type(error).__name__}
         snapshot.setdefault('investorFlows', (previous_public or {}).get('investorFlows'))
         snapshot.setdefault('linkSignals', [])
+    # The home thermometer (three-year position, not a forecast) fetches its own ten-year bars; never raises.
+    thermo.apply_thermo(snapshot, previous_public, now, fetch, lambda: fetch_kospi_daily(fetch))
     # The morning forecast reuses the daily series above (Yahoo is not called twice) and never raises.
     morning_forecast.apply_morning_forecast(snapshot, previous_public, series, now, fetch)
     # The evening brief (tonight's US start and how often such a start held) fetches its own futures data; never raises.
     evening_brief.apply_evening_brief(snapshot, previous_public, now, fetch)
+    # The week outlook (7 calendar days, reissued at fixed slots) fetches its own bars only when a slot changes; never raises.
+    week_outlook.apply_week_outlook(snapshot, previous_public, now, fetch)
     # The coach brief reads everything attached above (forecast, scores, flows, links) and never raises.
     coach_brief.apply_coach_brief(snapshot, now)
+    # On a big-move day, the same-direction reports of the session and the cause their headlines name; never raises.
+    move_cause.apply_move_cause(snapshot, now)
     # The push outbox lists what the sender Worker may deliver, from the forecast block alone, and never raises.
     push_outbox.apply_push_outbox(snapshot, now, fetch)   # fetch: Monday futures for a weekend-issued forecast
     return snapshot

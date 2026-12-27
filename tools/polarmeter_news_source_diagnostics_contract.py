@@ -131,9 +131,9 @@ def main():
     assert coverage['inflation']['reviewSelectionGap'] is True
     assert coverage['employment']['reviewSelectionGap'] is False
     assert marker not in json.dumps(coverage)
-    assert any(feed['sourceId'].endswith('macro-releases-kr') for feed in probe.DEFAULT_FEEDS)
-    assert any(feed['sourceId'].endswith('macro-releases-us') for feed in probe.DEFAULT_FEEDS)
-    assert any(feed['sourceId'].endswith('policy-shocks-kr') for feed in probe.DEFAULT_FEEDS)
+    # 2.0.7: 개인·비상업 RSS(구글 뉴스 등)를 끊고 연준·한은 보도자료만 모은다. 아래 기사 제목 판정은
+    # 저장된 기사(--replay-feed·시험)용으로 남겨 둔다.
+    assert {feed['sourceId'] for feed in probe.DEFAULT_FEEDS} == {'official:fed:press-all', 'official:bok:press-all'}
     major_headlines = [
         '[속보] 미국 CPI 예상 상회, 국채 금리 급등·나스닥 선물 하락',
         '[속보] 연준 FOMC 기준금리 0.25%p 인하 발표',

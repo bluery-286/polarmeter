@@ -12,7 +12,7 @@ Static policy/support site for PolarMeter TestFlight/App Store preparation.
 
 ## Temporary support email
 
-Current beta contact: `kkack286@gmail.com`
+Current beta contact: `bluery@polarbearworks.com`
 
 ## Recommended GitHub Pages settings
 

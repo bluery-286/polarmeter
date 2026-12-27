@@ -116,31 +116,33 @@ SCHEDULED_MACRO_EVENTS = {
         ('2027-12-08T19:00:00Z', '12월 FOMC'),
     ],
 }
+# 2026-12-12: 이 묶음이 7월 값에 멈춰 있어 갱신마다 BLS 공식 API를 불렀고, 키 없는 공용 한도에 걸린 01:25Z 실행이
+# 'BLS API request failed'로 발행 전체를 멈췄다. 공식 발표를 확인한 뒤에는 여기 값을 올려 두어 다음 발표 전까지 조회하지 않게 한다.
 LAST_MACRO_RELEASES = {
     'us_nonfarm_payrolls': {
-        'label': '6월 고용',
-        'releasedAt': '2026-07-02T12:30:00Z',
-        'resultLabel': '일자리 +5.7만명 · 실업률 4.2%',
-        'detail': '지난 발표에서는 일자리 증가가 둔화됐고 실업률은 4.2%였습니다. 고용 둔화가 금리 기대를 낮추는지, 경기 걱정을 키우는지 함께 봅니다.',
-        'sourceLabel': 'BLS Employment Situation · 2026-07-02',
+        'label': '11월 고용',
+        'releasedAt': '2026-12-04T13:30:00Z',
+        'resultLabel': '일자리 -0.6만명 · 실업률 4.0%',
+        'detail': '11월 고용 비농업 일자리는 전월보다 -0.6만명 변했고, 실업률은 4.0%였습니다. 고용 방향이 금리 기대와 경기 부담 중 어느 쪽을 키우는지 함께 봅니다.',
+        'sourceLabel': 'BLS Employment Situation · 2026-12-04',
         'sourceUrl': 'https://www.bls.gov/news.release/empsit.nr0.htm',
     },
     'us_cpi': {
-        'label': '6월 CPI',
-        'releasedAt': '2026-07-14T12:30:00Z',
-        'resultLabel': '물가 전월 대비 -0.4% · 전년 대비 +3.5%',
-        'detail': '6월 물가는 에너지 가격 하락 영향으로 전월 대비 0.4% 내렸습니다. 물가 부담은 완화됐지만 전년 대비 3.5%라 금리 부담이 더 낮아지는지 이어서 봅니다.',
-        'sourceLabel': 'BLS CPI · 2026-07-14',
+        'label': '11월 CPI',
+        'releasedAt': '2026-12-10T13:30:00Z',
+        'resultLabel': '물가 전월 대비 -0.1% · 전년 대비 +3.7%',
+        'detail': '11월 CPI 공식 지수는 전월 대비 -0.1%, 전년 대비 +3.7%였습니다. 금리 부담이 낮아지는지와 달러·환율 반응을 함께 봅니다.',
+        'sourceLabel': 'BLS CPI · 2026-12-10',
         'sourceUrl': 'https://www.bls.gov/news.release/cpi.nr0.htm',
-        'burdenScore': 46,
+        'burdenScore': 53,
     },
     'fomc_rate': {
-        'label': '7월 FOMC',
-        'releasedAt': '2026-07-29T18:00:00Z',
-        'resultLabel': '기준금리 3.50~3.75% 동결',
-        'detail': '미국 중앙은행은 금리를 유지했습니다. 표결은 9대3이었고, 반대 3명은 0.25%포인트 인상을 원해 긴축 압력이 남았습니다.',
-        'sourceLabel': 'Federal Reserve FOMC · 2026-07-29',
-        'sourceUrl': 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm',
+        'label': '12월 FOMC',
+        'releasedAt': '2026-12-09T19:00:00Z',
+        'resultLabel': '기준금리 4.00~4.25% 인상',
+        'detail': '미국 중앙은행은 기준금리를 4.00~4.25%로 인상했습니다. 표결은 12대0였습니다.',
+        'sourceLabel': 'Federal Reserve FOMC · 2026-12-09',
+        'sourceUrl': 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm',
     },
 }
 
@@ -546,14 +548,40 @@ def _is_transient_bls_fetch_error(error: BaseException) -> bool:
     return isinstance(error, (urllib.error.URLError, TimeoutError))
 
 
+# 2026-12-04 13:15Z: minutes before the 08:30 ET jobs release BLS served the payroll and unemployment series empty, then
+# 503, then the new month at 13:31Z. That blank is BLS's release window, not a broken release: inside it a failed fetch
+# keeps the event awaiting_official instead of stopping the whole publish.
+# 2026-12-10 13:15Z: 15 minutes before the 08:30 ET CPI release the jobs series came back without its month as well,
+# so the window is any BLS release (CPI or jobs), not only the series' own schedule.
+BLS_RELEASE_WINDOW_BEFORE = timedelta(minutes=30)
+BLS_RELEASE_WINDOW_AFTER = timedelta(minutes=15)
+
+
+def _in_bls_release_window(schedule: list[tuple[datetime, str]], current: datetime) -> bool:
+    return any(
+        scheduled - BLS_RELEASE_WINDOW_BEFORE <= current <= scheduled + BLS_RELEASE_WINDOW_AFTER
+        for scheduled, _label in schedule
+    )
+
+
 def build_macro_events(
     now: datetime | None = None,
     *,
     fomc_fetcher: Callable[[str], str] | None = None,
     bls_fetcher: Callable[[list[str], int, int], dict[str, Any]] | None = None,
+    fail_soft: bool = False,
 ) -> dict[str, Any]:
+    # fail_soft: 2026-12-12 BLS 공용 한도 한 번에 발행 전체가 멈췄다(12-12 01:25Z). 매크로는 온도에 쓰이지 않으니
+    # 발행 경로(build_snapshot)에서는 유예가 지나도 그 지표만 '발표 대기'로 두고 시세·온도·뉴스는 계속 낸다.
+    # 직접 부르는 계약 시험·점검은 기본값(False)으로 예전처럼 예외를 받아 고장 난 파서를 바로 드러낸다.
     current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     events: dict[str, Any] = {}
+    bls_release_schedule = [
+        (parsed, label)
+        for key in BLS_RELEASE_URLS
+        for iso_value, label in SCHEDULED_MACRO_EVENTS.get(key, [])
+        if (parsed := parse_utc_datetime(iso_value)) is not None
+    ]
     for key, schedule in SCHEDULED_MACRO_EVENTS.items():
         parsed_schedule = [
             (parsed, label)
@@ -564,6 +592,7 @@ def build_macro_events(
         released_at = parse_utc_datetime(last_release.get('releasedAt'))
         fetch_due = [item for item in parsed_schedule if item[0] <= current - MACRO_OFFICIAL_FETCH_DELAY]
         unresolved: tuple[datetime, str] | None = None
+        degraded = False
         if fetch_due and (released_at is None or released_at < fetch_due[-1][0]):
             unresolved = fetch_due[-1]
             if key == 'fomc_rate':
@@ -577,7 +606,9 @@ def build_macro_events(
                     unresolved = None
                 except Exception:
                     if unresolved[0] <= current - MACRO_RELEASE_GRACE:
-                        raise
+                        if not fail_soft:
+                            raise
+                        degraded = True
             elif key in BLS_RELEASE_URLS:
                 try:
                     last_release = fetch_official_bls_release(
@@ -592,8 +623,13 @@ def build_macro_events(
                     if (
                         unresolved[0] <= current - MACRO_RELEASE_GRACE
                         and not _is_transient_bls_fetch_error(error)
+                        and not _in_bls_release_window(bls_release_schedule, current)
                     ):
-                        raise
+                        if not fail_soft:
+                            raise
+                        degraded = True
+            elif unresolved[0] <= current - MACRO_RELEASE_GRACE and fail_soft:
+                degraded = True
             elif unresolved[0] <= current - MACRO_RELEASE_GRACE:
                 raise AssertionError(
                     f'macro release stale after official event: '
@@ -611,6 +647,8 @@ def build_macro_events(
                 'label': upcoming[1],
             } if upcoming else None,
         }
+        if degraded:
+            events[key]['officialFetchDegraded'] = True
     return events
 
 
@@ -628,10 +666,8 @@ def candidate_data_date_kst(value: Any) -> Any:
 
 
 def is_kr_intraday_guard_active(now: datetime | None = None) -> bool:
-    current = (now or datetime.now(timezone.utc)).astimezone(KST)
-    if current.weekday() >= 5:
-        return False
-    return time(9, 30) <= current.time() <= time(16, 40)
+    # The market calendar, not the weekday: on 12-25 and 12-31 the last close is the current value, not a stale one.
+    return is_kr_market_active(now or datetime.now(timezone.utc), time(9, 30), time(16, 40))
 
 
 def kr_intraday_stale_reason(key: str, provider: str, item: dict[str, Any]) -> str | None:
@@ -1527,19 +1563,225 @@ def corroborate_large_moves(signals: dict[str, dict[str, Any]]) -> None:
         })
 
 
+# 2026-11-24: on a +5% S&P / +8% Nasdaq rebound the page still carried the previous night's
+# "S&P500·다우 약세 흐름은 미국장 부담" and "VIX 급등은 미국장 불안" cards. A US index story older than
+# CONTRADICTED_NEWS_MIN_AGE_MINUTES that says the opposite of the live index move is yesterday's news.
+CONTRADICTED_NEWS_MIN_LIVE_PCT = 1.5
+CONTRADICTED_NEWS_MIN_VIX_PCT = 10.0
+CONTRADICTED_NEWS_MIN_AGE_MINUTES = 60
+US_INDEX_NOUN = r'(?:S&P\s*500|S&P|나스닥(?:100)?|다우(?:존스)?|뉴욕\s*증시|미국\s*증시|미국\s*지수|월가|미국\s*주가지수\s*선물|지수\s*선물)'
+US_INDEX_DOWN = r'(?:약세|하락|급락|폭락|추락|하락세|내림세|후퇴)'
+US_INDEX_UP = r'(?:강세|상승|급등|폭등|반등|랠리|오름세)'
+
+
+def news_us_index_direction(text: str) -> str | None:
+    if re.search(r'\bVIX\b|공포\s*지수|변동성\s*지수', text, re.I):
+        if re.search(r'(?:VIX|공포\s*지수|변동성\s*지수)[^\n]{0,10}(?:급등|상승|치솟)', text, re.I):
+            return 'vix_up'
+        if re.search(r'(?:VIX|공포\s*지수|변동성\s*지수)[^\n]{0,10}(?:급락|하락|진정)', text, re.I):
+            return 'vix_down'
+    # The direction word must follow the index noun itself ("S&P500·다우 약세"), not a rate or oil story.
+    down = re.search(US_INDEX_NOUN + r'(?:[·, ]+' + US_INDEX_NOUN + r')*[^\n]{0,8}?' + US_INDEX_DOWN, text, re.I)
+    up = re.search(US_INDEX_NOUN + r'(?:[·, ]+' + US_INDEX_NOUN + r')*[^\n]{0,8}?' + US_INDEX_UP, text, re.I)
+    if down and not up:
+        return 'down'
+    if up and not down:
+        return 'up'
+    return None
+
+
+def drop_news_contradicted_by_live(news: dict[str, Any], signals: dict[str, dict[str, Any]], now: datetime | None = None) -> int:
+    items = news.get('items')
+    if not isinstance(items, list) or len(items) <= 3:
+        return 0
+    now = now or datetime.now(timezone.utc)
+
+    def live_pct(key: str) -> float | None:
+        signal = signals.get(key) or {}
+        if signal.get('status') != 'ok':
+            return None
+        pct = as_float(signal.get('changePct'))
+        return pct if pct is not None and math.isfinite(pct) else None
+
+    index_moves = [pct for pct in (live_pct('sp500'), live_pct('nasdaq100')) if pct is not None]
+    index_dir = None
+    if index_moves and all(abs(pct) >= CONTRADICTED_NEWS_MIN_LIVE_PCT for pct in index_moves) \
+            and len({pct > 0 for pct in index_moves}) == 1:
+        index_dir = 'up' if index_moves[0] > 0 else 'down'
+    vix = live_pct('vix')
+    vix_dir = None if vix is None or abs(vix) < CONTRADICTED_NEWS_MIN_VIX_PCT else ('vix_up' if vix > 0 else 'vix_down')
+    kept, dropped = [], 0
+    for item in items:
+        text = ' '.join(str(item.get(field) or '') for field in ('displayHeadline', 'headline'))
+        direction = news_us_index_direction(text)
+        published = parse_utc_datetime(item.get('publishedAt'))
+        old = published is not None and (now - published).total_seconds() >= CONTRADICTED_NEWS_MIN_AGE_MINUTES * 60
+        # A card we translated from English is our wording, not the wire's: if it reads against a clear live
+        # move it is a misreading (11-24 "나스닥 선물 급락" on a +7% day), whatever its age.
+        old = old or bool(item.get('originalHeadline'))
+        contradicted = old and (
+            (direction in {'up', 'down'} and index_dir is not None and direction != index_dir)
+            or (direction in {'vix_up', 'vix_down'} and vix_dir is not None and direction != vix_dir)
+        )
+        if contradicted and len(items) - dropped > 3:
+            dropped += 1
+            continue
+        kept.append(item)
+    news['items'] = kept
+    return dropped
+
+
+# 2026-12-01 12:25 KST: KOSPI +3.2% but the top three cards were an Iran-oil card, a WTI card and the US close.
+# The KOSPI rally reports ("코스피, 반도체 투톱 훈풍에 5370선…(종합)", "코스피, 장중 상승폭 확대해 2%대 강세")
+# name no "급등" and no "2.x% 상승", so the probe never marked them critical. Headline wording is not
+# reliable; the live index is. When a market's index moves LIVE_BIG_MOVE_NEWS_PCT or more and no fresh story
+# of that move is in the top three, the freshest report of it leads the page.
+LIVE_BIG_MOVE_NEWS_PCT = 2.0
+LIVE_BIG_MOVE_NEWS_MAX_AGE_HOURS = 6
+LIVE_BIG_MOVE_SPLIT_PCT = 1.0
+KR_INDEX_NOUN = r'(?:코스피|코스닥|\bKOSPI\b|\bKOSDAQ\b)'
+INDEX_MOVE_NOT_TODAY = r'\?|[가-힣]까(?![가-힣])|할\s*수\s*(?:도|있)|올까|일까|전망|예상|내일|다음\s*주|듯|가능성|이번\s*주|주간|지난주|지난달|\d+\s*월\s*(?:한\s*달|중)|누적|연초|잔인했던'
+MARKET_WRAP_ISSUES = {'kr': 'issue:kr_market_flow', 'us': 'issue:us_index_market_wrap'}
+
+
+# "코스피 5300선 회복", "5200선 탈환" report a rise without the word 상승; "…선 붕괴" a fall.
+LIFT_INDEX_UP = r'(?:' + US_INDEX_UP + r'|회복|탈환)'
+LIFT_INDEX_DOWN = r'(?:' + US_INDEX_DOWN + r'|붕괴|내줘|무너)'
+LIFT_FADING = re.compile(r'(?:상승|오름|하락|내림)\s*폭\s*(?:축소|반납|줄|만회)|(?:상승|하락)분\s*(?:반납|만회)|상승\s*탄력\s*둔화')
+
+
+def news_index_direction(noun: str, text: str) -> str | None:
+    # The market watch reads 24 characters after the index name ("코스피, 외국인 '사자'에 2%대 상승").
+    # A move that is fading ("상승폭 축소", "상승분 반납") does not report the day's direction.
+    if LIFT_FADING.search(text):
+        return None
+    # Codex #87: "코스피 보합 속 삼성전자 5% 상승" - the stock rose, not the index. The span after the index name
+    # stops at a flat/contrast clause so a constituent's move cannot set the index direction.
+    # Codex #88: "코스피는 보합, 코스닥 3% 하락" - only the flat index's clause is dropped; the other index still counts.
+    text = re.sub(noun + r'\s*(?:지수\s*)?(?:는|은|이|가)?\s*보합', ' ', text, flags=re.I)
+    span = r'(?:(?!보합|속\s|가운데|반면|와\s*달리|과\s*달리|에도\s)[^\n…]){0,24}?'
+    # 2026-12-11 12:09 KST: "코스피, 美 AI 자금난·추가 긴축 우려에 4.41% 급락" sat 6th on a -4.6% day. The reason
+    # clause filled the 24 characters, so the size ("4.41% ") pushed 급락 out of reach. The size is read on top
+    # of the span, the same way the RSS large-move pattern reads it.
+    size = r'(?:(?<![\d.])\d+(?:\.\d+)?\s*%\s*(?:대\s*)?)?'
+    down = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + size + LIFT_INDEX_DOWN, text, re.I)
+    up = re.search(noun + r'(?:[·, ]+' + noun + r')*' + span + size + LIFT_INDEX_UP, text, re.I)
+    if down and not up:
+        return 'down'
+    if up and not down:
+        return 'up'
+    return None
+
+
+def lift_news_for_live_big_move(news: dict[str, Any], signals: dict[str, dict[str, Any]], now: datetime | None = None) -> int:
+    items = news.get('items')
+    if not isinstance(items, list) or not items:
+        return 0
+    now = now or datetime.now(timezone.utc)
+
+    def live_pct(key: str) -> float | None:
+        signal = signals.get(key) or {}
+        if signal.get('status') != 'ok':
+            return None
+        pct = as_float(signal.get('changePct'))
+        return pct if pct is not None and math.isfinite(pct) else None
+
+    def fresh(item: dict[str, Any]) -> datetime | None:
+        published = parse_utc_datetime(item.get('publishedAt'))
+        if published is None:
+            return None
+        age = (now - published).total_seconds()
+        return published if -600 <= age <= LIVE_BIG_MOVE_NEWS_MAX_AGE_HOURS * 3600 else None
+
+    lifted: list[dict[str, Any]] = []
+    for market, keys, noun in (('kr', ('kospi', 'kosdaq'), KR_INDEX_NOUN), ('us', ('sp500', 'nasdaq100'), US_INDEX_NOUN)):
+        moves = [pct for pct in (live_pct(key) for key in keys) if pct is not None]
+        if not moves:
+            continue
+        big = max(moves, key=abs)
+        if abs(big) < LIVE_BIG_MOVE_NEWS_PCT:
+            continue
+        # Paired indices moving clearly apart (KOSPI +3%, KOSDAQ -4%): one direction word cannot tell which
+        # index a headline means, so nothing is lifted.
+        if any(pct * big < 0 and abs(pct) >= LIVE_BIG_MOVE_SPLIT_PCT for pct in moves):
+            continue
+        want = 'up' if big > 0 else 'down'
+        best: tuple[tuple[bool, datetime], dict[str, Any]] | None = None
+        covered = False
+        for rank, item in enumerate(items):
+            text = ' '.join(str(item.get(field) or '') for field in ('displayHeadline', 'headline', 'originalHeadline'))
+            published = fresh(item)
+            if published is None or not re.search(noun, text, re.I) or re.search(INDEX_MOVE_NOT_TODAY, text):
+                continue
+            direction = news_index_direction(noun, text)
+            wrap = item.get('issueClusterKey') == MARKET_WRAP_ISSUES[market]
+            # Only a story that says the same direction: a wrap without a direction word may be the morning
+            # report of the other way ("상승 출발" before an afternoon crash).
+            if direction != want:
+                continue
+            if rank < 3 and direction == want:
+                covered = True
+                break
+            key = (wrap, published)
+            if best is None or key > best[0]:
+                best = (key, item)
+        # One "코스피·나스닥 동반 급등" story can be the pick for both markets: it is lifted once.
+        if not covered and best is not None and not any(best[1] is other for other in lifted):
+            lifted.append(best[1])
+    if not lifted:
+        return 0
+    for item in lifted:
+        if not item.get('critical'):
+            item['critical'] = True
+            item['priorityTier'] = 'CRITICAL'
+            item['criticalReason'] = 'large_market_move'
+        item['selectionNote'] = 'live_index_big_move'
+    news['items'] = lifted + [item for item in items if not any(item is other for other in lifted)]
+    return len(lifted)
+
+
+def drop_expired_cpi_previews(news: dict[str, Any], generated_at: str) -> int:
+    """Apply the Pages CPI-preview rule to the whole headline bundle at snapshot time.
+
+    RSS selection checks one headline when it is fetched; a cached item can
+    outlive the release, and its translated displayHeadline can read as a
+    preview when the English title does not (12-11 'US CPI 10 December 2026:
+    November Inflation Data Preview'). The Pages smoke test rejects such a
+    snapshot, so drop the item here with the same rule and the same clock.
+    """
+    from polarmeter_macro_preview_policy import expired_us_cpi_preview
+
+    now = datetime.fromisoformat(generated_at.replace('Z', '+00:00'))
+    items = news.get('items') or []
+    kept = [
+        item for item in items
+        if not expired_us_cpi_preview(
+            ' '.join(str(item.get(key) or '') for key in ('headline', 'displayHeadline', 'originalHeadline')),
+            item.get('publishedAt'), now,
+        )
+    ]
+    news['items'] = kept
+    return len(items) - len(kept)
+
+
 def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = None, last_good: dict[str, Any] | None = None) -> dict[str, Any]:
+    generated_at = utc_now()
     providers = provider_items(probe)
     signals = {
         signal['key']: choose_signal(signal, providers, last_good or {})
         for signal in probe.get('requiredSignals', [])
     }
     corroborate_large_moves(signals)
+    news = cached_news(news_probe)
+    drop_expired_cpi_previews(news, generated_at)
+    drop_news_contradicted_by_live(news, signals)
+    lift_news_for_live_big_move(news, signals)
     ok_count = sum(1 for item in signals.values() if item['status'] in {'ok', 'stale'})
     quality = data_quality(signals)
     status = 'ok' if quality['normalTemperatureAllowed'] else ('partial' if ok_count else 'needs_keys')
     return {
         'mode': 'free_cache_experiment',
-        'generatedAt': utc_now(),
+        'generatedAt': generated_at,
         'status': status,
         'paidProviderEnabled': False,
         'clientDirectProviderCalls': False,
@@ -1555,8 +1797,8 @@ def build_snapshot(probe: dict[str, Any], news_probe: dict[str, Any] | None = No
             for provider in probe.get('providers', [])
         },
         'signals': signals,
-        'macroEvents': build_macro_events(),
-        'news': cached_news(news_probe),
+        'macroEvents': build_macro_events(fail_soft=True),
+        'news': news,
     }
 
 

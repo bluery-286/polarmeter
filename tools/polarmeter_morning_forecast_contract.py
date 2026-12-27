@@ -368,6 +368,26 @@ def check_case5_holidays() -> None:
     assert abs(cur['inputs']['spyPct'] - round((1.0005 ** 3 - 1) * 100, 2)) < 1e-9, cur['inputs']  # compounded, not summed
 
 
+def check_kr_holiday_notice() -> None:
+    """형 2026-11-27: on a KR weekday holiday the card says so for the day; the notice is never a ledger row."""
+    before = run('2026-09-23T20:00:00')
+    block = run('2026-09-24T10:00:00', before)
+    cur = block['current']
+    assert cur['targetSession'] == '2026-09-24' and cur['state'] == 'no_forecast', cur
+    assert cur['noForecastReason'] == 'kr_holiday' and cur['origin'] == 'live' and cur['predicted'] is None
+    assert cur['copy']['title']['ko'] == '오늘 한국장은 추석 연휴 휴장이라 쉬어요', cur['copy']['title']
+    assert cur['copy']['title']['en'] == 'Korea market closed today (holiday)'
+    assert block['phase'] in ('kr_closed', 'us_open') and block['status'] == 'ok'
+    assert '2026-09-24' not in {r['targetSession'] for r in block['ledger']}, 'the notice is not a ledger row'
+    assert block['scorecard'] == before['scorecard']
+    assert run('2026-09-25T07:00:00', block)['current']['noForecastReason'] == 'kr_holiday'
+    weekend = run('2026-09-26T06:00:00', block)
+    assert weekend['current']['targetSession'] == '2026-09-28' and weekend['current']['state'] == 'issued', \
+        'once the next forecast is out it is shown'
+    assert mf.kr_holiday_name(date(2026, 9, 26)) is None, 'weekends get no notice'
+    assert mf.kr_holiday_name(date(2026, 12, 25)), 'Christmas is a KRX holiday'
+
+
 def check_case6_friday_to_monday() -> None:
     # Fri 2026-10-30 US session, issued Sat 10-31 for Mon 11-02 (EDT still: the clocks change on 11-01).
     assert run('2026-10-31T05:30:00')['current'] is None
@@ -393,7 +413,7 @@ def check_case7_scoring() -> None:
     row = row_of(opened, '2026-11-06')
     assert row['state'] == 'open_scored' and row['actual']['openPct'] == -2.24 and row['actual']['closePct'] is None, row
     assert row['actual']['source'] == 'naver_index_price' and row['result'] == {'openHit': True, 'closeHit': None, 'openInBand': True}, row
-    assert opened['phase'] == 'kr_open' and opened['current']['copy']['openResult']['ko'] == '시가 −2.2%, 예보 적중'
+    assert opened['phase'] == 'kr_open' and opened['current']['copy']['openResult']['ko'] == '시가 −2.2%, 예보 맞힘'
     wait = run('2026-11-06T15:39:00', opened)  # the Naver row already holds the final close; the gate must hold
     assert row_of(wait, '2026-11-06')['state'] == 'open_scored' and row_of(wait, '2026-11-06')['actual']['closePct'] is None
     closed = run('2026-11-06T15:40:00', wait)
@@ -417,7 +437,7 @@ def check_case7_scoring() -> None:
             if day in prices:
                 prices[day]['open'] = None
                 prices[day]['close'] = None
-    held = run('2026-11-10T09:30:00', issued, prices_edit=no_open)  # 11-09 and 11-10 so far: 2 trading days
+    held = run('2026-11-10T09:30:00', issued, prices_edit=no_open)  # 11-09 and 11-10 So far: 2 trading days
     assert row_of(held, '2026-11-06')['state'] == 'issued'
     voided = run('2026-11-11T09:30:00', held, prices_edit=no_open)
     assert row_of(voided, '2026-11-06')['state'] == 'void', row_of(voided, '2026-11-06')
@@ -468,6 +488,48 @@ def check_case8_scorecard() -> None:
     assert len(run('2026-09-01T07:00:00', voided)['scorecard']['recent']['marks']) == 20
 
 
+def check_case8b_score_by_move_size() -> None:
+    """마스 12-06 #8·#2: real forecasts split by the open move; a dropped row keeps counting through carried."""
+    previous = make_rows(10, 4, 6, live_from=0)
+    rows = previous['ledger']
+    sizes = {0: -1.5, 1: -0.4, 2: -0.5, 3: -2.0, 4: 0.3, 5: 1.2, 6: 0.2, 7: 2.0, 8: -1.1, 9: 0.6}
+    for i, pct in sizes.items():
+        rows[i]['actual']['openPct'] = pct
+    rows[9]['origin'] = 'backfill'   # a recomputed day never counts
+    silent = deepcopy(rows[8])            # Codex #101: a day with no forecast issued is not a no-call day
+    silent.update({'targetSession': '2026-08-01', 'state': 'no_forecast', 'predicted': None, 'result': None})
+    silent['actual']['openPct'] = 3.0
+    rows.append(silent)
+    by_key = {r['targetSession']: r for r in rows}
+    sized = mf.build_scorecard(by_key, {}, {})['bySize']
+    # calls are rows 0-5 (hits 0-3, misses 4-5); big = |open| >= 1: rows 0,3 (hits), 5 (miss), 7, 8 (no call)
+    assert sized == {'bigAbsPct': 1.0, 'smallAbsPct': 0.5, 'bigDays': 5, 'bigCalls': 3, 'bigHits': 2,
+                     'misses': 2, 'smallMisses': 1}, sized
+    # Rows that fall out of the ledger are carried, so the totals do not shrink.
+    carried = mf.trim_ledger(dict(by_key), {})
+    assert carried == {'since': None, 'calls': 0, 'openHits': 0}, carried   # 10 rows: nothing falls out
+    kept = dict(by_key)
+    first = sorted(kept)[:3]
+    carried = {'since': None, 'calls': 0, 'openHits': 0}
+    for key in first:
+        row = kept.pop(key)
+        if row['state'] == 'no_forecast':   # trim_ledger carries scored rows only
+            continue
+        carried['calls'] += row['result']['openHit'] is not None
+        carried['openHits'] += row['result']['openHit'] is True
+        for k, v in mf.size_counts([row]).items():
+            carried[k] = carried.get(k, 0) + v
+    again_block = mf.build_scorecard(kept, carried, {})
+    assert again_block['bySize'] == sized, (again_block['bySize'], sized)
+    # Codex #101: the published carried totals hold the size counts, so the next run starts from them.
+    assert {k: again_block['live']['carried'][k] for k in mf.SIZE_KEYS} == {k: carried[k] for k in mf.SIZE_KEYS}
+    # A public block's carried totals come back through load_previous.
+    block = {'schemaVersion': mf.SCHEMA_VERSION, 'ledger': [], 'current': None,
+             'scorecard': {'live': {'carried': {**carried, 'since': first[0]}}}}
+    _, restored, _ = mf.load_previous({'morningForecast': block})
+    assert {k: restored[k] for k in mf.SIZE_KEYS} == {k: carried[k] for k in mf.SIZE_KEYS}, restored
+
+
 def check_case9_ledger_size_and_backfill() -> None:
     first = run('2026-11-06T06:45:00')  # no previous public snapshot
     old = [r for r in first['ledger'] if r['origin'] == 'backfill']
@@ -486,6 +548,7 @@ def check_case9_ledger_size_and_backfill() -> None:
     assert carried['calls'] > 0 and carried['since'] == previous['ledger'][0]['targetSession'], (carried, len(dropped))
     again = run('2026-11-06T08:00:00', block)
     assert again['scorecard']['live']['carried'] == carried, 'carried totals must not grow twice'
+    assert set(mf.SIZE_KEYS) <= set(carried) and again['scorecard']['bySize'] == block['scorecard']['bySize'], carried
     assert len(again['ledger']) == 60
 
 
@@ -730,7 +793,7 @@ def check_case11_copy() -> None:
     done = run('2026-11-06T15:40:00', run('2026-11-06T06:45:00'))['current']['copy']
     check_copy_rules(done, 'live 2026-11-06 15:40')
     assert done['say']['id'] == 'H7' and done['resultTitle']['ko'] == '오늘 예보 결과', done  # -2.24 is inside -4.37..-2.07
-    assert done['resultHeadline']['ko'] == '오늘은 예보대로였어요' and done['resultBadge']['ko'] == '방향 적중', done
+    assert done['resultHeadline']['ko'] == '오늘은 예보대로였어요' and done['resultBadge']['ko'] == '방향 맞힘', done
     assert [r['key'] for r in done['resultRows']] == ['open', 'open_size', 'close'], 'the close size is not forecast, so it is not scored'
     assert [r['hit'] for r in done['resultRows']] == [True, True, None], 'the close is recorded, not scored on the card'
     # Titles for every table row, both languages (SPEC §4.3), with the weekday swap.
@@ -757,9 +820,9 @@ def check_case11_copy() -> None:
     hit_out = synthetic_row('down', 'strong', 'closed_scored', open_pct=-2.2, close_pct=-6.0, intraday=-3.9, in_band=False)
     wrong = synthetic_row('down', 'strong', 'closed_scored', open_pct=0.4, close_pct=0.2, intraday=-0.2, in_band=False)
     nocall = synthetic_row('none', 'weak', 'closed_scored', open_pct=-0.4, close_pct=-0.6, intraday=-0.2)
-    assert head(hit_in) == ({'ko': '오늘은 예보대로였어요', 'en': 'Today went as forecast'}, {'ko': '방향 적중', 'en': 'Direction right', 'tone': 'plus'})
+    assert head(hit_in) == ({'ko': '오늘은 예보대로였어요', 'en': 'Today went as forecast'}, {'ko': '방향 맞힘', 'en': 'Direction right', 'tone': 'plus'})
     assert head(hit_out) == ({'ko': '방향은 맞았고, 크기는 빗나갔어요', 'en': 'Direction was right, size was off'},
-                             {'ko': '방향 적중', 'en': 'Direction right', 'tone': 'plus'})
+                             {'ko': '방향 맞힘', 'en': 'Direction right', 'tone': 'plus'})
     assert head(wrong) == ({'ko': '오늘 예보는 빗나갔어요', 'en': "Today's call was wrong"}, {'ko': '빗나감', 'en': 'Missed', 'tone': 'minus'})
     assert head(nocall) == ({'ko': '오늘은 방향을 내지 않았어요', 'en': 'No call today'}, {'ko': '방향 없음', 'en': 'No call', 'tone': 'neutral'})
     assert head(wrong, '2026-11-03')[0] == {'ko': '11월 3일 예보는 빗나갔어요', 'en': "Nov 3's call was wrong"}
@@ -773,6 +836,11 @@ def check_case11_copy() -> None:
     thin['analogBuckets'][0].update(days=12, openDown=10, closeDown=8)
     wide = mf.analog_record('down', 'open_le_-1.0', thin)
     assert wide['days'] == 12 + 4 + 12 and wide['widened'] is True and wide['openSame'] == 10 + 3 + 8, wide
+    assert 'closeOpp' not in wide, 'a model trained before closeOpp gives no other-way count'
+    # Codex review on #93: closes the other way are counted apart from flat ones, summed over the widened group
+    for bucket, opp in zip(thin['analogBuckets'][:3], (3, 1, 4)):
+        bucket['closeOpp'] = opp
+    assert mf.analog_record('down', 'open_le_-1.0', thin)['closeOpp'] == 3 + 1 + 4
     for bucket in thin['analogBuckets']:
         bucket['days'] = 2
     assert mf.analog_record('down', 'open_le_-1.0', thin)['days'] == 6
@@ -900,9 +968,11 @@ def main() -> None:
     check_case3_no_issue_while_us_trades()
     check_case4_missed_window()
     check_case5_holidays()
+    check_kr_holiday_notice()
     check_case6_friday_to_monday()
     check_case7_scoring()
     check_case8_scorecard()
+    check_case8b_score_by_move_size()
     check_case9_ledger_size_and_backfill()
     check_case10_failures()
     check_pause()

@@ -56,7 +56,7 @@ LIMIT_BODY_KO = 60
 LIMIT_TITLE_EN = 36
 LIMIT_BODY_EN = 100
 
-TOPIC_PATTERN = re.compile(r'^kr_(forecast_call|forecast_daily|result|us_evening)_(ko|en)$')
+TOPIC_PATTERN = re.compile(r'^kr_(forecast_call|forecast_daily|result|us_evening_optin_v1)_(ko|en)$')
 ID_PATTERN = re.compile(r'^(kr_forecast|kr_result|us_evening):(\d{4}-\d{2}-\d{2})$')
 ISO_PATTERN = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 
@@ -67,12 +67,17 @@ SCORED_FOR_MORNING = ('issued', 'open_scored', 'closed_scored')
 # on only with 형's OK, after the app ships its evening switch (topics `kr_us_evening_{ko|en}`, default off).
 # 2026-11-21 형 OK ("푸시 알람기능 개선해서 업데이트하자 휴대폰 푸시알림은 기본을 On으로"): listed. App 1.0.27 turns
 # the evening switch on by default; 1.0.23-1.0.26 users receive it only if they switched it on themselves.
+# 2026-12-07 형 "새 버전까지 저녁 푸시 멈춤"(클본부장 전달): 정보통신망법 50조③ 야간 전송. 1.0.27부터 저녁 알림이 기본 켬이라
+# '사용자가 요청한 정보'로 보기 어려워, 야간 수신 동의 화면이 들어간 새 앱 버전까지 저녁 푸시를 보내지 않는다.
+# 앱 홈의 저녁 카드(eveningBrief 블록)·아침·채점 푸시는 그대로. 되돌리기: 이 줄을 True로.
 EVENING_PUSH_LISTED = True
 TITLE_EVENING = {'ko': '꽁치 저녁 브리핑 · 미국장', 'en': 'Ggongchi evening · US tonight'}
 EVENING_TITLE_SPLIT = '미국장, '
+EVENING_QUIET_KO = '오늘 밤은 출발 방향이 뚜렷하지 않아요'
+EVENING_QUIET_EN = 'No clear start tonight'
 
 TITLE_MORNING = {'ko': '꽁치 예보 · 오늘 한국장', 'en': 'Ggongchi forecast · Korea today'}
-TITLE_HIT = {'ko': '꽁치 예보 채점 · 적중', 'en': 'Ggongchi forecast result · Hit'}
+TITLE_HIT = {'ko': '꽁치 예보 채점 · 맞힘', 'en': 'Ggongchi forecast result · Hit'}
 TITLE_MISS = {'ko': '꽁치 예보 채점 · 빗나감', 'en': 'Ggongchi forecast result · Miss'}
 
 # The lead sentence of a call-day body is the forecast card's title after the comma, word for word (SPEC §13.4 supplement):
@@ -130,8 +135,8 @@ def counts(node: Any) -> tuple[int, int] | None:
 def record_clause(scorecard: Any) -> tuple[str, str] | None:
     """The record piece, from real forecasts only (SPEC §13.4 supplement); None leaves the piece out.
 
-    All of the recent 20 sessions are live forecasts (`liveSessions == sessions`): '최근 14번 중 13번 적중'.
-    Otherwise, at least 5 live calls so far: '지금까지 6번 중 5번 적중'. Fewer: nothing. Days recomputed from past
+    All of the recent 20 sessions are live forecasts (`liveSessions == sessions`): '최근 맞힘 13번 · 빗나감 1번'.
+    Otherwise, at least 5 live calls so far: '지금까지 맞힘 5번 · 빗나감 1번'. Fewer: nothing. Days recomputed from past
     data (backfill) are never counted into a sentence that says 'recent'.
     """
     if not isinstance(scorecard, Mapping):
@@ -140,10 +145,10 @@ def record_clause(scorecard: Any) -> tuple[str, str] | None:
     got = counts(recent)
     sessions, live_sessions = cb.num((recent or {}).get('sessions')), cb.num((recent or {}).get('liveSessions'))
     if got and got[0] >= 1 and sessions and live_sessions == sessions:
-        return f'최근 {got[0]}번 중 {got[1]}번 적중', f'{got[1]} of last {got[0]} calls right'
+        return f'최근 맞힘 {got[1]}번 · 빗나감 {got[0] - got[1]}번', f'Last {got[0]} calls: {got[1]} right, {got[0] - got[1]} wrong'
     live = counts(scorecard.get('live'))
     if live and live[0] >= RECORD_MIN_LIVE_CALLS:
-        return f'지금까지 {live[0]}번 중 {live[1]}번 적중', f'{live[1]} of {live[0]} calls right so far'
+        return f'지금까지 맞힘 {live[1]}번 · 빗나감 {live[0] - live[1]}번', f'So far: {live[1]} right, {live[0] - live[1]} wrong'
     return None
 
 
@@ -188,6 +193,11 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
         if stat is None:
             return None
         bodies = {}
+        # 2026-12-12 (형 승인 묶음 '출근길 3초 브리핑', 애착이 제품 검토): 알림만 보고 끝나지 않게 '앱을 열 이유'를 한 토막
+        # 붙인다. 카드에 실제로 있는 근거 칩 수만 말하고, 글자 수가 넘치면 기록보다 먼저 뺀다.
+        chips = copy.get('chips') if isinstance(copy.get('chips'), list) else []
+        reasons = len([c for c in chips if text_pair(c)])
+        teaser = {'ko': f'근거 {reasons}가지는 앱에서', 'en': f'{reasons} reasons in the app'} if reasons >= 2 else None
         issued = mf.issued_note_copy(current)   # QA 2026-11-21 P1-1: a Saturday forecast says it is Saturday's
         extra = clause if issued else None
         for index, lang in enumerate(LANGS):
@@ -200,7 +210,11 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
                     # The futures line comes before everything else that may be dropped, the note included.
                     candidates = [f'{head} · {note} · {extra[lang]}', f'{head} · {extra[lang]}']
             else:
-                candidates = ([f'{head} · {record[index]}'] if record else []) + [head]   # the record is the first thing to drop
+                tease = f' · {teaser[lang]}' if teaser else ''
+                candidates = (([f'{head} · {record[index]}{tease}'] if record and tease else [])
+                              + ([f'{head} · {record[index]}'] if record else [])
+                              + ([f'{head}{tease}'] if tease else [])
+                              + [head])   # the teaser goes first, then the record
             limit = LIMIT_BODY_KO if lang == 'ko' else LIMIT_BODY_EN
             bodies[lang] = next((text for text in candidates
                                  if len(text.replace(FUTURES_PCT_PLACEHOLDER, FUTURES_WIDEST_PCT)) <= limit), None)
@@ -268,7 +282,8 @@ def bar_price_at(bars: list[tuple[int, float]], end_by: float, max_age: float) -
 def weekend_futures_base(day: date, now: datetime, fetch: Any) -> tuple[float, datetime] | None:
     """(ES=F price at the last US close before `day`, that close time), once that close has passed. Never raises."""
     try:
-        if fetch is None:
+        # 2026-12-12: 롤 주간엔 월물 교체 차이를 선물 움직임으로 말하지 않음. 기준(직전 미국장)도 함께 본다(애착이 검수).
+        if fetch is None or eb.in_roll_window(day) or eb.in_roll_window(eb.us_day_before(day)):
             return None
         base_at = eb.close_at(eb.us_day_before(day))
         if now < base_at + timedelta(minutes=30):
@@ -348,10 +363,15 @@ def result_item(current: Mapping[str, Any], scorecard: Any, now: datetime) -> di
 
 
 def evening_copy(current: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]] | None:
-    """Lead = the card title after '미국장, ', then the futures start and the held count, longest that fits."""
+    """Lead = the card title after '미국장, ', then the futures start and the held count, longest that fits.
+
+    형 2026-12-03 "보내도록 바꿔" (마스 order-20261203-polsil-res-01): a night without a clear start is sent too, with
+    both futures numbers so the notification is worth reading without opening the app."""
     title = text_pair((current.get('copy') or {}).get('title'))
     inputs, stats = current.get('inputs') or {}, current.get('stats') or {}
     es_pct = cb.num(inputs.get('esPct'))
+    if current.get('call') == 'none':
+        return evening_quiet_copy(es_pct, cb.num(inputs.get('nqPct')))
     if title is None or EVENING_TITLE_SPLIT not in title[0] or es_pct is None:
         return None
     lead_ko = title[0].split(EVENING_TITLE_SPLIT, 1)[1].strip().rstrip('.')
@@ -368,14 +388,28 @@ def evening_copy(current: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, 
     return dict(TITLE_EVENING), pair(body_ko, body_en)
 
 
+def evening_quiet_copy(es_pct: float | None, nq_pct: float | None) -> tuple[dict[str, str], dict[str, str]] | None:
+    """A night without a clear start: the plain fact and the two futures moves (S&P alone when Nasdaq is missing)."""
+    if es_pct is None:
+        return None
+    es = eb.fmt_pct(es_pct)
+    nq = eb.fmt_pct(nq_pct) if nq_pct is not None else None
+    ko = ([f'{EVENING_QUIET_KO}. S&P 선물 {es} · 나스닥 선물 {nq}'] if nq else []) + [f'{EVENING_QUIET_KO}. S&P 선물 {es}']
+    en = ([f'{EVENING_QUIET_EN}: S&P futures {es}, Nasdaq futures {nq}'] if nq else []) + [f'{EVENING_QUIET_EN}: S&P futures {es}']
+    body_ko, body_en = fit(ko, LIMIT_BODY_KO), fit(en, LIMIT_BODY_EN)
+    if not body_ko or not body_en:
+        return None
+    return dict(TITLE_EVENING), pair(body_ko, body_en)
+
+
 def evening_item(snapshot: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
-    """Tonight's brief on a night with a clear start (up/down), sent when it is made, dropped at the US open."""
+    """Tonight's brief (up, down, or no clear start since 2026-12-03), sent when it is made, dropped at the US open."""
     block = snapshot.get('eveningBrief')
     if not isinstance(block, Mapping) or block.get('status') != 'ok':
         return None
     current = block.get('current')
     if not isinstance(current, Mapping) or current.get('origin') != 'live' or current.get('state') != 'issued' \
-            or current.get('call') not in ('up', 'down') or not current.get('issuedAt'):
+            or current.get('call') not in ('up', 'down', 'none') or not current.get('issuedAt'):
         return None
     try:
         day = date.fromisoformat(str(current.get('targetSession')))
@@ -387,10 +421,19 @@ def evening_item(snapshot: Mapping[str, Any], now: datetime) -> dict[str, Any] |
     texts = evening_copy(current)
     if texts is None:
         return None
-    return {'id': f'us_evening:{day.isoformat()}', 'kind': 'us_evening', 'hasCall': True,
-            'topics': [f'kr_us_evening_{lang}' for lang in LANGS], 'sendAfter': current['issuedAt'],
+    return {'id': f'us_evening:{day.isoformat()}', 'kind': 'us_evening', 'hasCall': current.get('call') != 'none',
+            'topics': [f'kr_us_evening_optin_v1_{lang}' for lang in LANGS], 'sendAfter': current['issuedAt'],
             'expireAt': mf.iso_utc(expire_at), 'title': texts[0], 'body': texts[1],
             'open': {'screen': 'home', 'focus': 'evening', 'targetSession': day.isoformat()}}
+
+
+def holiday_send(item: Mapping[str, Any]) -> bool:
+    """형 2026-11-27 "휴장일땐 푸쉬 알람들 꺼주고": nothing is sent on a day its market is closed (weekends included)."""
+    if item['kind'] == 'us_evening':
+        day = date.fromisoformat(item['open']['targetSession'])
+        return cal.us_market_closed_reason(datetime.combine(day, time(12), cal.NY_ZONE)) is not None
+    send_day = datetime.fromisoformat(item['sendAfter'].replace('Z', '+00:00')).astimezone(cal.KST_ZONE)
+    return cal.kr_market_closed_reason(send_day) is not None
 
 
 def limit_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -414,7 +457,7 @@ def build_items(snapshot: Mapping[str, Any], now: datetime, fetch: Any = None) -
         item = evening_item(snapshot, now)
         if item is not None and not item_problems(item):
             items.append(item)
-    return limit_items(items)
+    return limit_items([item for item in items if not holiday_send(item)])
 
 
 # ---------------------------------------------------------------- copy rules (SPEC §6.5, run time)
@@ -519,9 +562,9 @@ def assert_public_push_outbox(block: Any) -> None:
             if item['kind'] == 'kr_result':
                 assert found.group(1) == 'result', 'a result item sends to result topics only'
             elif item['kind'] == 'us_evening':
-                assert found.group(1) == 'us_evening', 'an evening item sends to evening topics only'
+                assert found.group(1) == 'us_evening_optin_v1', 'an evening item sends to evening topics only'
             else:
-                assert found.group(1) != 'us_evening', 'a forecast item never sends to evening topics'
+                assert found.group(1) != 'us_evening_optin_v1', 'a forecast item never sends to evening topics'
 
                 assert found.group(1) != 'result', 'a forecast item sends to forecast topics only'
                 assert item['hasCall'] or found.group(1) != 'forecast_call', 'a no-call day has no call topic'

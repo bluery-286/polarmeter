@@ -19,3 +19,14 @@ p, li { font-size:16px; line-height:1.7; }
 .button-secondary { background:var(--ink); }
 @media (max-width:480px) { .download-actions .button { width:100%; text-align:center; } }
 footer { margin-top:20px; color:var(--muted); font-size:13px; }
+
+.shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,320px)); gap:16px; }
+.shots figure { margin:0; }
+.shots img { width:100%; height:auto; border-radius:16px; border:1px solid var(--line); }
+.shots figcaption { color:var(--muted); font-size:14px; margin-top:6px; }
+
+/* 2026-12-12 오늘 아침 예보 칸 */
+.today-title { font-size:22px; font-weight:700; margin:6px 0; }
+.today-stat { font-size:18px; color:var(--accent); font-weight:700; margin:0 0 8px; }
+.today-chips { margin:0 0 8px; padding-left:18px; color:var(--muted); }
+.today-note { font-size:13px; color:var(--muted); margin:4px 0; }

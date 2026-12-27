@@ -215,6 +215,8 @@ SUSPECT_ABS_PCT = 15.0
 STRONG_WORD_MIN_PCT = 1.5   # QA 2026-11-21 P1-3: "크게" headline only from this expected open size
 VOID_AFTER_TRADING_DAYS = 3
 PAUSE_MIN_CALLS = 10
+BIG_MOVE_ABS_PCT = 1.0     # 마스 12-06 #8: 성적표의 '큰 장' (시가가 이만큼 넘게 움직인 날)
+SMALL_MOVE_ABS_PCT = 0.5   # 마스 12-06 #2: 빗나간 날 중 시가 움직임이 이 안쪽인 날
 PAUSE_BELOW_HIT_RATE = 0.6
 OPEN_TIME_KST = time(9, 0)
 CLOSE_TIME_KST = time(15, 30)
@@ -227,7 +229,7 @@ US_FEED_GRACE_MINUTES = 45         # `last_completed_session_date(.., 'US')` rep
 
 STATES = ('pending', 'issued', 'open_scored', 'closed_scored', 'no_forecast', 'void')
 SCORED_STATES = ('open_scored', 'closed_scored')
-NO_FORECAST_REASONS = ('us_market_closed', 'missed_window', 'inputs_suspect', 'data_unavailable')
+NO_FORECAST_REASONS = ('us_market_closed', 'missed_window', 'inputs_suspect', 'data_unavailable', 'kr_holiday')
 STATUSES = ('ok', 'paused', 'unavailable')
 PHASES = ('pre_open', 'kr_open', 'kr_closed', 'us_open', 'off')
 DISCLAIMER = {'ko': '과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다.',
@@ -284,6 +286,21 @@ def trading_days_back(day: date, count: int) -> list[date]:
     except ForecastUnavailable:
         pass
     return out
+
+
+def kr_holiday_name(day: date) -> str | None:
+    """The KRX holiday name ('추석 연휴') on a weekday the market is closed; None on open days and weekends."""
+    if day.weekday() >= 5 or day.year not in cal.KR_CALENDAR_YEARS:
+        return None
+    reason = cal.kr_market_closed_reason(datetime.combine(day, time(12), KST))
+    if reason is None:
+        return None
+    return reason[reason.find('(') + 1:reason.rfind(')')] if '(' in reason else '공휴일'
+
+
+def kr_holiday_row(day: date) -> dict[str, Any]:
+    """A notice row for a KR weekday holiday. Shown as `current` only; never stored in the ledger."""
+    return make_no_forecast(new_row(day.isoformat(), kr_day_before(day).isoformat(), 'live'), 'kr_holiday', [])
 
 
 def target_session_for(now: datetime) -> date:
@@ -388,6 +405,9 @@ def analog_record(open_call: str, bucket_id: str | None, model: Mapping[str, Any
                   'openSame': sum(int(b.get('openDown' if down else 'openUp') or 0) for b in group),
                   'closeSame': sum(int(b.get('closeDown' if down else 'closeUp') or 0) for b in group),
                   'period': period, 'widened': len(group) > 1}
+        if all(isinstance(b.get('closeOpp'), int) for b in group):
+            # closes the other way; flat closes are in neither count (Codex review on #93)
+            chosen['closeOpp'] = sum(b['closeOpp'] for b in group)
         if days >= MIN_ANALOG_DAYS:
             break
     return chosen
@@ -473,6 +493,7 @@ def load_previous(previous_public: Mapping[str, Any] | None) -> tuple[dict[str, 
     live = ((block.get('scorecard') or {}).get('live') or {}).get('carried')
     if isinstance(live, dict):
         carried = {'since': live.get('since'), 'calls': int(live.get('calls') or 0), 'openHits': int(live.get('openHits') or 0)}
+        carried.update({key: int(live.get(key) or 0) for key in SIZE_KEYS})
     return rows, carried, block
 
 
@@ -599,6 +620,27 @@ def window_counts(window: list[Mapping[str, Any]]) -> dict[str, Any]:
             'marks': marks}
 
 
+SIZE_KEYS = ('bigDays', 'bigCalls', 'bigHits', 'misses', 'smallMisses')
+
+
+def size_counts(rows: list[Mapping[str, Any]]) -> dict[str, int]:
+    """Live rows by how far the KOSPI open moved: big-move days (any call, or none) and how many misses were small."""
+    out = dict.fromkeys(SIZE_KEYS, 0)
+    for row in rows:
+        open_pct = (row.get('actual') or {}).get('openPct')
+        if not isinstance(open_pct, (int, float)):
+            continue
+        mark = row_mark(row)
+        if abs(open_pct) >= BIG_MOVE_ABS_PCT:
+            out['bigDays'] += 1
+            out['bigCalls'] += mark in ('hit', 'miss')
+            out['bigHits'] += mark == 'hit'
+        if mark == 'miss':
+            out['misses'] += 1
+            out['smallMisses'] += abs(open_pct) <= SMALL_MOVE_ABS_PCT
+    return out
+
+
 def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str, Any], model: Mapping[str, Any]) -> dict[str, Any]:
     window = recent_window(rows)
     marks = [row_mark(r) for r in window]
@@ -609,6 +651,9 @@ def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str,
     firsts = [r['targetSession'] for r in rows.values() if r.get('origin') == 'live' and r['state'] != 'pending']
     since_candidates = [s for s in [carried.get('since')] + firsts if s]
     walk = model.get('walkForward') or {}
+    sized = size_counts([r for r in rows.values() if r.get('origin') == 'live' and r['state'] in SCORED_STATES])
+    for key in SIZE_KEYS:
+        sized[key] += int(carried.get(key) or 0)
     return {
         'recent': {'sessions': len(window), 'calls': marks.count('hit') + marks.count('miss'), 'openHits': marks.count('hit'),
                    'closeCalls': sum(c is not None for c in close_results), 'closeHits': sum(c is True for c in close_results),
@@ -619,9 +664,12 @@ def build_scorecard(rows: Mapping[str, Mapping[str, Any]], carried: Mapping[str,
         'live': {'since': min(since_candidates) if since_candidates else None,
                  'calls': carried_calls + live_marks.count('hit') + live_marks.count('miss'),
                  'openHits': carried_hits + live_marks.count('hit'),
-                 'carried': {'since': carried.get('since'), 'calls': carried_calls, 'openHits': carried_hits}},
+                 'carried': {'since': carried.get('since'), 'calls': carried_calls, 'openHits': carried_hits,
+                             **{key: int(carried.get(key) or 0) for key in SIZE_KEYS}}},
         'backtest': {'from': walk.get('from'), 'to': walk.get('to'), 'days': walk.get('days'), 'calls': walk.get('calls'),
                      'openHits': walk.get('openHits'), 'noCallDays': walk.get('noCallDays')},
+        # 마스 12-06 #8·#2: real forecasts only, split by the size of the open move
+        'bySize': {'bigAbsPct': BIG_MOVE_ABS_PCT, 'smallAbsPct': SMALL_MOVE_ABS_PCT, **sized},
     }
 
 
@@ -638,6 +686,8 @@ def trim_ledger(rows: dict[str, dict[str, Any]], carried: dict[str, Any]) -> dic
             mark = row_mark(row)
             carried['calls'] = int(carried.get('calls') or 0) + (mark in ('hit', 'miss'))
             carried['openHits'] = int(carried.get('openHits') or 0) + (mark == 'hit')
+            for key, value in size_counts([row]).items():
+                carried[key] = int(carried.get(key) or 0) + value
     return carried
 
 
@@ -715,6 +765,9 @@ def title_copy(row: Mapping[str, Any], today: date) -> dict[str, str]:
     ko_day, en_day = day_words(row['targetSession'], today)
     prefix = '' if en_day == 'today' else f'{en_day}: '
     if row['state'] == 'no_forecast':
+        if row.get('noForecastReason') == 'kr_holiday':
+            name = kr_holiday_name(date.fromisoformat(row['targetSession'])) or '공휴일'
+            return {'ko': f'오늘 한국장은 {name} 휴장이라 쉬어요', 'en': 'Korea market closed today (holiday)'}
         if row.get('noForecastReason') == 'us_market_closed':
             return {'ko': '밤사이 미국장이 쉬어서 예보가 없어요', 'en': 'No forecast: US markets were closed'}
         return {'ko': f'자료가 덜 들어와 {ko_day} 예보를 내지 못했어요', 'en': 'No forecast: data arrived too late'}
@@ -948,7 +1001,7 @@ def open_result_copy(row: Mapping[str, Any]) -> dict[str, str]:
     if pred['openCall'] == 'none':
         return {'ko': f'시가 {value}, 방향 예보 없음', 'en': f'Open {value}: no call made'}
     if result['openHit']:
-        return {'ko': f'시가 {value}, 예보 적중', 'en': f'Open {value}: call was right'}
+        return {'ko': f'시가 {value}, 예보 맞힘', 'en': f'Open {value}: call was right'}
     return {'ko': f'시가 {value}, 예보 빗나감', 'en': f'Open {value}: call was wrong'}
 
 
@@ -989,7 +1042,7 @@ def result_headline_copy(row: Mapping[str, Any], today: date) -> tuple[dict[str,
         return ({'ko': f'{ko_day} 예보는 빗나갔어요',
                  'en': "Today's call was wrong" if is_today else f"{en_day}'s call was wrong"},
                 {'ko': '빗나감', 'en': 'Missed', 'tone': 'minus'})
-    badge = {'ko': '방향 적중', 'en': 'Direction right', 'tone': 'plus'}
+    badge = {'ko': '방향 맞힘', 'en': 'Direction right', 'tone': 'plus'}
     if result.get('openInBand') is True:
         return ({'ko': f'{ko_day}은 예보대로였어요',
                  'en': 'Today went as forecast' if is_today else f'{en_day} went as forecast'}, badge)
@@ -1121,14 +1174,22 @@ def compute_block(previous_public: Mapping[str, Any] | None, series: Mapping[str
     live_rows = [r for r in rows.values() if r.get('origin') == 'live' and r['state'] != 'pending']
     current_row = max(live_rows, key=lambda r: r['targetSession']) if live_rows else None
     current = None
+    status = 'paused' if current_row is not None and current_row.get('paused') else 'ok'
+    phase = phase_for(current_row, now)
+    if kr_holiday_name(today) and (current_row is None or current_row['targetSession'] < today.isoformat()):
+        # a KR weekday holiday: a notice for the day (not in `rows`, so the ledger and scorecard stay as they were),
+        # unless the next session's forecast is already out
+        current_row = kr_holiday_row(today)
+        status = 'ok'
+        phase = 'us_open' if phase == 'us_open' else 'kr_closed'
     if current_row is not None:
         current = ordered_row({**current_row, 'copy': build_copy(current_row, today, model)})
     return {
         'schemaVersion': SCHEMA_VERSION,
         'modelVersion': model.get('modelVersion'),
         'generatedAt': iso_utc(now),
-        'status': 'paused' if current_row is not None and current_row.get('paused') else 'ok',
-        'phase': phase_for(current_row, now),
+        'status': status,
+        'phase': phase,
         'current': current,
         'ledger': [ordered_row(public_row(rows[key])) for key in sorted(rows)],
         'scorecard': scorecard,

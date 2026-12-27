@@ -375,10 +375,66 @@ def parse_utc_datetime(value: Any) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
+# 2026-11-24/25: the first build after the Korean open still had the last session's index (KOSPI +6.32% on a -4.6%
+# morning). It set a 60-minute TTL, so the GitHub hourly run skipped as "fresh" and the scheduler Worker waited for
+# nextRefreshAt. While a market is open and one of its core indexes is older than this, the next build comes soon.
+OPEN_INDEX_LAG_MINUTES = 45
+OPEN_INDEX_RETRY_TTL_MINUTES = 10
+OPEN_INDEX_KEYS = {'KR': ('kospi', 'kosdaq'), 'US': ('sp500', 'nasdaq100')}
+
+
+def open_market_index_lagging(snapshot: dict[str, Any], generated_at: datetime) -> bool:
+    signals = snapshot.get('signals') or {}
+    for market, keys in OPEN_INDEX_KEYS.items():
+        session = market_session_context(generated_at, market) or {}
+        if session.get('phase') != 'open':
+            continue
+        for key in keys:
+            observed = parse_utc_datetime((signals.get(key) or {}).get('dataAsOf'))
+            if observed is None or (generated_at - observed).total_seconds() > OPEN_INDEX_LAG_MINUTES * 60:
+                return True
+    return False
+
+
+# 2026-11-27: KOSDAQ ran from +4.08% to +5.68% in the 44 minutes after a build, and the 60-minute TTL kept the old
+# number up (market watch alert). On a day a core index of an open market has moved this much, build every 15 minutes.
+OPEN_BIG_MOVE_PCT = 2.0
+OPEN_BIG_MOVE_TTL_MINUTES = 15
+
+
+def big_move_pct(value: Any) -> float | None:
+    # Codex #78: Twelve Data / FMP can pass changePct through as a numeric string ("2.31"); validate_candidate accepts it.
+    if isinstance(value, bool):
+        return None
+    try:
+        pct = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return pct if math.isfinite(pct) else None
+
+
+def open_market_big_move(snapshot: dict[str, Any], generated_at: datetime) -> bool:
+    signals = snapshot.get('signals') or {}
+    for market, keys in OPEN_INDEX_KEYS.items():
+        session = market_session_context(generated_at, market) or {}
+        if session.get('phase') != 'open':
+            continue
+        for key in keys:
+            pct = big_move_pct((signals.get(key) or {}).get('changePct'))
+            if pct is not None and abs(pct) >= OPEN_BIG_MOVE_PCT:
+                return True
+    return False
+
+
 def public_market_ttl_minutes(snapshot: dict[str, Any]) -> int:
     generated_at = parse_utc_datetime(snapshot.get('generatedAt'))
     if generated_at is not None:
-        return recommended_market_ttl_minutes(generated_at)
+        ttl = recommended_market_ttl_minutes(generated_at)
+        if open_market_index_lagging(snapshot, generated_at):
+            return min(ttl, OPEN_INDEX_RETRY_TTL_MINUTES)
+        if open_market_big_move(snapshot, generated_at):
+            return min(ttl, OPEN_BIG_MOVE_TTL_MINUTES)
+        return ttl
     return int(snapshot.get('defaultTtlMinutes') or recommended_market_ttl_minutes())
 
 
@@ -906,14 +962,40 @@ def public_manifest(snapshot: dict[str, Any], snapshot_name: str) -> dict[str, A
     }
 
 
+OLD_APP_MIN_NEWS_ITEMS = 3
+OFFICIAL_RELEASE_PROVIDER = 'official-release'
+
+
+def pad_official_news_for_old_apps(snapshot: dict[str, Any], previous: dict[str, Any] | None) -> int:
+    """2.0.6 이하 앱은 뉴스 3건 미만이면 공개 캐시 전체를 버린다. 이번 수집이 모자라면 지난 공개판의 공식 발표로 채운다."""
+    news = snapshot.get('news')
+    if not isinstance(news, dict) or not isinstance(news.get('items'), list):
+        return 0
+    items = news['items']
+    if len(items) >= OLD_APP_MIN_NEWS_ITEMS or not isinstance(previous, dict):
+        return 0
+    old = ((previous.get('news') or {}).get('items') or []) if isinstance(previous.get('news'), dict) else []
+    taken = {item.get('url') for item in items if isinstance(item, dict)}
+    candidates = [item for item in old if isinstance(item, dict) and item.get('provider') == OFFICIAL_RELEASE_PROVIDER
+                  and item.get('headline') and str(item.get('url') or '').startswith('https://') and item.get('url') not in taken]
+    added = 0
+    for item in sorted(candidates, key=lambda c: str(c.get('publishedAt') or ''), reverse=True):
+        if len(items) >= OLD_APP_MIN_NEWS_ITEMS:
+            break
+        items.append(dict(item))
+        taken.add(item.get('url'))
+        added += 1
+    return added
+
+
 def public_health(manifest: dict[str, Any]) -> dict[str, Any]:
     quality = manifest.get('dataQuality') or {}
     core_coverage = quality.get('coreCoverageRatio')
     has_servable_core_coverage = isinstance(core_coverage, (int, float)) and core_coverage >= 0.6
     has_renderable_mode = quality.get('displayMode') != 'collecting'
-    has_news = (manifest.get('okNewsCount') or 0) > 0
+    # 2.0.7: 뉴스는 공식 발표라 0건일 수 있다. 뉴스 개수로 health를 실패시키지 않는다(시장 숫자·예보·푸시 발행 유지).
     return {
-        'ok': manifest.get('snapshotStatus') in {'ok', 'partial'} and has_servable_core_coverage and has_renderable_mode and has_news,
+        'ok': manifest.get('snapshotStatus') in {'ok', 'partial'} and has_servable_core_coverage and has_renderable_mode,
         'generatedAt': manifest.get('generatedAt'),
         'snapshotStatus': manifest.get('snapshotStatus'),
         'okSignalCount': len(manifest.get('okSignals') or []),
@@ -1353,11 +1435,14 @@ def sanitize_public_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         'dataQuality': sanitize_public_data_quality(snapshot.get('dataQuality') or {}),
         'scoreCore': public_temperature_score_core(snapshot),
         'scoreCoreV3': snapshot.get('scoreCoreV3'),
+        'marketThermo': snapshot.get('marketThermo'),
         'investorFlows': snapshot.get('investorFlows'),
         'linkSignals': snapshot.get('linkSignals') or [],
         'morningForecast': snapshot.get('morningForecast'),
         'eveningBrief': snapshot.get('eveningBrief'),
+        'weekOutlook': snapshot.get('weekOutlook'),
         'coachBrief': snapshot.get('coachBrief'),
+        'moveCause': snapshot.get('moveCause'),
         'pushOutbox': snapshot.get('pushOutbox'),
         'temperatureHistory': snapshot.get('temperatureHistory') or {
             'version': 'temperature-history-v1',
@@ -1486,6 +1571,9 @@ def main() -> int:
     apply_temperature_history(snapshot_for_history, previous_public_snapshot, temperature_history_seed)
     apply_v3_layers(snapshot_for_history, previous_public_snapshot)
     apply_partial_signal_streaks(snapshot_for_history, previous_public_snapshot)
+    padded = pad_official_news_for_old_apps(snapshot_for_history, previous_public_snapshot)
+    if padded:
+        print(f'::warning::news below old-app minimum; padded {padded} official release(s) from the previous public snapshot', file=sys.stderr)
     snapshot_for_history.setdefault('dataQuality', {})['news'] = news_quality_summary(snapshot_for_history, args.news_report)
     atomic_write_json(args.snapshot, snapshot_for_history)
     run_freshness_audit(args.snapshot, args.report)

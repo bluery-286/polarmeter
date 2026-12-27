@@ -28,8 +28,10 @@ from polarmeter_market_source_diagnostics import PROVIDERS
 from polarmeter_last_close_policy import valid_last_close, last_close_time
 import polarmeter_cache_snapshot as cache_policy
 import polarmeter_coach_brief as coach_brief
+import polarmeter_move_cause as move_cause
 import polarmeter_evening_brief as evening_brief
 import polarmeter_morning_forecast as morning_forecast
+import polarmeter_week_outlook as week_outlook
 import polarmeter_push_outbox as push_outbox
 from polarmeter_free_provider_probe import REQUIRED_SIGNALS
 
@@ -46,7 +48,9 @@ PROVIDER_SYMBOL_FIELDS = {
     'fmp-free': 'fmp', 'bok-ecos-free': 'bok_ecos',
     'data-go-kr-free': 'data_go_kr', 'data-go-kr-index-free': 'data_go_kr_index',
 }
-MIN_PUBLISHABLE_NEWS_ITEMS = 10
+# 12-13 뉴스가 연준·한은 보도자료로 바뀌어 하루 0~수 건이다. 뉴스 개수로 발행을 막지 않는다
+# (시장 숫자·아침 예보·푸시 outbox가 멈추면 안 됨). 칸이 없거나 모양이 틀린 것만 막는다.
+MIN_PUBLISHABLE_NEWS_ITEMS = 0
 NEWS_SHORTFALL_FALLBACK_MAX_AGE = timedelta(hours=2)
 PUBLISHABLE_DISPLAY_MODES = {'normal', 'limited', 'fallback', 'collecting'}
 PUBLISHABLE_HISTORY_VERSIONS = {'temperature-history-v1'}
@@ -499,7 +503,9 @@ def assert_pages_contract(output_dir: Path, summary: dict[str, Any]) -> None:
         raise AssertionError('manifest must expose ready temperatureHistoryStatus')
     morning_forecast.assert_public_forecast_if_present(snapshot, manifest)
     evening_brief.assert_public_evening_if_present(snapshot)
+    week_outlook.assert_public_week_outlook_if_present(snapshot)
     coach_brief.assert_public_coach_brief_if_present(snapshot)
+    move_cause.assert_public_move_cause(snapshot.get('moveCause'))
     push_outbox.assert_public_push_outbox_if_present(snapshot)
     if not isinstance(manifest.get('newsTtlMinutes'), int) or not manifest.get('newsNextRefreshAt'):
         raise AssertionError('manifest must expose news TTL and next refresh metadata')

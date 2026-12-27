@@ -81,7 +81,8 @@ def assert_single_pages_publisher() -> None:
     workflow_dir = ROOT / '.github' / 'workflows'
     cache_workflow = (workflow_dir / 'polarmeter-cache-pages.yml').read_text(encoding='utf-8')
     static_workflow = (workflow_dir / 'polarmeter-static-pages.yml').read_text(encoding='utf-8')
-    assert 'git push --force origin HEAD:gh-pages' in cache_workflow
+    assert cache_workflow.count('git push --force-with-lease="refs/heads/gh-pages:$previous" origin HEAD:refs/heads/gh-pages') == 1
+    assert 'git push --force ' not in cache_workflow
     assert 'deploy-pages' not in static_workflow
     assert not re.search(r'^\s*pages:\s*write\s*$', static_workflow, re.M)
     assert 'without publishing' in static_workflow
