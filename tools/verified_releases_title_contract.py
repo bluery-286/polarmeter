@@ -1,7 +1,13 @@
 """Offline regression for verified optional display metadata and previous-link retention."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from html import escape
 import display_statistics as ds
+import links_slot
 import official_news as v3
 from verified_releases import collect, title_metadata, retain_on_timeout
 
@@ -59,6 +65,53 @@ def older_release_survives():
     assert shown == [0,1,2] and group['rejected'] == 0 and stats['verifiedBeyondLimit'] == 2, (shown, group, stats)
 
 
+def quiet_days_keep_the_job_moving():
+    # 2026-12-26 14:25Z: the last releases (12-23 13:30Z) left the 72-hour window. The job then stopped every hour,
+    # and Treasury yields and BIS rows stopped with it.
+    now = datetime.now(timezone.utc)
+    stamp = (now - timedelta(hours=3)).isoformat()
+    def doc(us='stale', others='empty', items=(), at=stamp):
+        def batch(status, rows=()):
+            return {'status':status, 'items':list(rows), **({} if status == 'failed' else {'collectedAt':at})}
+        return {'schema':'official-news-links-v3', 'markets':{'KR':batch(others), 'US':batch(us, items)},
+                'supplement':{k:batch(others) for k in ('EIA','MODS','MOTIR')},
+                'statistics':{'rows':{}}, 'treasuryCmt':{'status':'ok'}, 'blsCalculatedCpi':{'status':'unavailable'}}
+    assert links_slot.readable(doc()) and links_slot.readable(doc(us='failed', others='unconfirmed'))
+    assert not links_slot.readable(doc(us='failed', others='failed')) and not links_slot.readable(doc(us='invalid', others='failed'))
+
+    # The run after an empty file must start too; one that is already done for this slot must not.
+    def begin(prior):
+        with TemporaryDirectory() as temp, patch.dict(os.environ, GITHUB_EVENT_NAME='schedule', LINKS_ONLY='no', RUNNER_TEMP=temp), \
+                patch.object(links_slot, 'head', return_value='base'), \
+                patch.object(links_slot, 'git', return_value=json.dumps(prior).encode()):
+            found = links_slot.begin(now)
+            assert Path(temp, 'links-base').read_text() == 'base'
+            return found
+    assert begin(doc()) == doc()
+    try:
+        begin(doc(at=now.isoformat()))
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError('a slot that was already read must not run again')
+
+    # A release that is still shown must not be lost to an unreadable source; an expired one is not a loss.
+    def release(hours):
+        return [{'url':'https://www.bea.gov/news/2026/gdp', 'publishedAt':(now - timedelta(hours=hours)).isoformat()}]
+    with patch.dict(os.environ, GITHUB_EVENT_NAME='workflow_dispatch'):
+        for status in ('failed', 'invalid', 'unconfirmed'):
+            links_slot.preserve(doc(items=release(73)), doc(us=status), {})
+            try:
+                links_slot.preserve(doc(us='fresh', items=release(71)), doc(us=status), {})
+            except ValueError as error:
+                assert str(error) == 'lost links'
+            else:
+                raise AssertionError('a live release was dropped')
+    day = (now + timedelta(hours=9)).date()
+    assert links_slot.live({'items':[{'releaseDate':day.isoformat()}]}, now)
+    assert not links_slot.live({'items':[{'releaseDate':(day - timedelta(days=4)).isoformat()}]}, now)
+
+
 def main():
     title = 'U.S. International Transactions and Investment Position, 3rd Quarter 2026'
     assert title_metadata('BEA', title, 'accounts') == {'title': title, 'priority': 'context', 'topicDetail': 'accounts'}
@@ -91,6 +144,7 @@ def main():
     assert 'previous' not in links['supplement']['MODS']
     older_release_survives()
     bis_outage_keeps_the_last_rows()
+    quiet_days_keep_the_job_moving()
     print('PASS verified title metadata, source scope, importance and timeout retention')
 
 if __name__=='__main__':
