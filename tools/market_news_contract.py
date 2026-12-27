@@ -212,6 +212,13 @@ def main():
     done, talks = '삼성전자, 냉각업체 모덱서스 인수 완료', '삼성전자, 냉각업체 모덱서스 인수 논의'
     assert voices((one, done), (one, done + ' 발표'), (one, done + ' 공시'), (two, talks), (three, talks)) == ['삼성전자, 냉각업체 모덱서스 인수 추진']
     assert voices((one, done), (two, done), (three, talks), ('www.chosun.com', talks)) == ['삼성전자, 냉각업체 모덱서스 인수 추진'], 'a tie is not done'
+    four, off = 'www.chosun.com', '삼성전자, 냉각업체 모덱서스 인수 무산'
+    assert voices((one, done), (two, done), (three, talks), (four, off)) == ['삼성전자, 냉각업체 모덱서스 인수 추진'], 'a report that it fell through counts'
+    assert lines(*['삼성전자, 냉각업체 모덱서스 인수 불발'] * 3) == ['삼성전자, 냉각업체 모덱서스 인수 무산']
+    big, bigger = '한화오션, LNG 운반선 3조원 수주', '한화오션, LNG 운반선 5조원 수주'
+    assert voices((one, big), (two, big), (three, bigger), (four, bigger)) == ['한화오션, LNG 운반선 수주'], 'two amounts are no agreement'
+    assert lines(*['GS건설, 필리핀서 5719억원 수주'] * 3) == ['GS건설, 5719억원 수주'], 'a country is not what was won'
+    assert lines(*['한화오션, 4724억원 LNG 터미널 수주…이틀 새 3.7조'] * 3) == ['한화오션, LNG 터미널 4724억원 수주'], 'a running total is not this deal'
     made, sent = '포스코퓨처엠, LFP 양극재 양산 시작', '포스코퓨처엠, LFP 양극재 첫 출하'
     assert voices((one, made), (two, sent), (three, sent)) == ['포스코퓨처엠, LFP 양극재 첫 출하']
     assert voices((one, made), (two, made), (three, sent)) == ['포스코퓨처엠, LFP 양극재 양산 시작']

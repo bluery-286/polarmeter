@@ -527,8 +527,8 @@ _NOT_OBJECT = re.compile(r'^(?:세계|국내|업계|역대|사상|창사|이래|
 _PLACE = re.compile(r'^(미국|필리핀|싱가포르|호주|유럽|인도|베트남|브라질|사우디|캐나다|폴란드|독일|美|中|日)서$')
 _CRIME = re.compile(r'배임|횡령|기술\s?유출|담합|뇌물|탈세|분식회계|주가조작|시세조종|부당거래|내부거래|입찰비리|중대재해|사망\s?사고')
 _STATES = {
-    '인수': (('무산', r'무산|결렬|철회'), ('추진', r'추진|협상|협의|논의|임박|검토|막바지|단계|앞두|앞둔|나선|나서|타진|저울질|인수전|인수설|할\s?듯'), ('완료', r'완료|마무리|품었|품에')),
-    '합병': (('결렬', r'결렬|무산|불발|철회|좌초'), ('추진', r'추진|협상|협의|임박|검토|논의|막바지|단계|앞두|앞둔|나선|발표|가속|본격화'), ('완료', r'완료|마무리')),
+    '인수': (('무산', r'무산|결렬|철회|불발|취소|좌초'), ('추진', r'추진|협상|협의|논의|임박|검토|막바지|단계|앞두|앞둔|나선|나서|타진|저울질|인수전|인수설|할\s?듯'), ('완료', r'완료|마무리|품었|품에')),
+    '합병': (('결렬', r'결렬|무산|불발|철회|취소|좌초'), ('추진', r'추진|협상|협의|임박|검토|논의|막바지|단계|앞두|앞둔|나선|발표|가속|본격화'), ('완료', r'완료|마무리')),
     '분할': (('철회', r'철회|무산|취소'), ('연기', r'연기|미뤄|밀렸|밀려|늦춰|한\s?달\s?뒤'), ('추진', r'추진|검토|논의')),
 }
 
@@ -572,10 +572,10 @@ def _object(hits, event):
     def newsrooms(key):
         return len({outlet(hits[number][0]['host']) for number in naming(key)})
 
-    named = [key for key in found if newsrooms(key) >= MIN_OUTLETS and key != 'LNG']   # a cargo, not a ship or a terminal
+    named = [key for key in found if newsrooms(key) >= MIN_OUTLETS and key != 'LNG' and not _PLACE.match(key + '서')]   # a cargo is not a ship, and a country is not what was won
     if not named:
         return None
-    core = max(named, key=lambda key: (not _PLACE.match(key + '서'), newsrooms(key), len(key), key))
+    core = max(named, key=lambda key: (newsrooms(key), len(key), key))
     # Two newsrooms are enough to say more about the thing that three already name.
     longer = [key for key in found if core in key and newsrooms(key) >= 2 and newsrooms(key) * 2 >= newsrooms(core)]
     best = max(longer, key=lambda key: (len(key), newsrooms(key), key))
@@ -586,14 +586,17 @@ def _won(hits):
     """The amount at least two newsrooms give, never one end of a range ("55조~75조")."""
     found = defaultdict(set)
     for row, text in hits:
+        text = re.sub(r'(?:이틀|사흘|누적|연간|이달|올해|합계|총)[^…⋯,\d]{0,6}[\d.,]+\s?(?:조|억)', ' ', text)   # a running total is not this deal
         for amount in re.findall(r'(?<![~∼～\d])(?<![~∼～]\s)(?<!\d[.,])(?:\d[\d,.]*조\s?)?\d[\d,.]*(?:조|억)(?!\s?\d|\s?(?:원\s?)?[~∼～]|\s?여?\s?(?:달러|불|유로|엔|위안|파운드|루피|주(?![가-힣])|弗|美))', text):
             found[amount].add(outlet(row['host']))
-    amount = max(found, key=lambda amount: len(found[amount]), default='')
-    return f'{amount}원' if len(found.get(amount, ())) >= 2 else ''
+    most = max(map(len, found.values()), default=0)
+    best = [amount for amount, who in found.items() if len(who) == most]
+    return f'{best[0]}원' if most >= 2 and len(best) == 1 else ''   # two amounts with equal support are no agreement
 
 
-def _event_line(label, event, hits):
-    """(wording, the hits behind it) for an event, or None when the titles do not agree on what it is about."""
+def _event_line(label, event, hits, against=()):
+    """(wording, the hits behind it) for an event, or None when the titles do not agree on what it is about.
+    against: titles that say the same deal fell through or was denied. They are no support for the line, but they vote on its state."""
     texts = [text for _, text in hits]
     if label == '회사 분할':
         kind = next((f'{kind}분할' for kind in ('인적', '물적') if sum(kind in text for text in texts) * 2 > len(texts)), None)
@@ -609,7 +612,7 @@ def _event_line(label, event, hits):
     if label == '합병':
         mates = Counter(name for text in texts for name, pattern in (*PARTNERS, ('스페이스X', re.compile('스페이스X'))) if pattern.search(text))
         mate = next((name for name, n in mates.most_common(1) if n * 2 > len(texts)), None)
-        state = _state('합병', hits)
+        state = _state('합병', [*hits, *(pair for pair in against if mate and mate in pair[1])])
         return (f'{_with(mate)} 합병 {state}'.strip(), hits) if mate else None
     if label == '압수수색':
         crimes = Counter(word for text in texts for word in {re.sub(r'\s', '', m) for m in _CRIME.findall(text)})
@@ -625,7 +628,7 @@ def _event_line(label, event, hits):
         return (f'{money} {label}', hits) if money and label in ('수주', '공급 계약') else None
     phrase, hits = thing
     if label == '인수 추진':
-        state = _state('인수', hits)
+        state = _state('인수', [*hits, *(pair for pair in against if phrase.split()[-1] in pair[1])])
         return f'{phrase} 인수 {state}'.strip(), hits
     if label in ('수주', '공급 계약'):
         phrase = _with(phrase) if label == '공급 계약' and any(text.startswith(phrase + ',') for _, text in hits) else phrase
@@ -724,7 +727,9 @@ def stocks_today(rows, limit=2 * MAX_STOCKS, official=None):
                     continue   # "cooperation" with nobody named says nothing
                 label = f'{_with(mate)} 협력'
             else:
-                line = _event_line(label, next(pattern for known, _, pattern in EVENTS if known == label), hits)
+                event = next(pattern for known, _, pattern in EVENTS if known == label)
+                against = [pair for pair in found if pair not in hits and event.search(pair[1]) and re.search(r'무산|불발|결렬|철회|취소|좌초|부인|사실\s?없', pair[1])]
+                line = _event_line(label, event, hits, against)
                 if not line:
                     continue   # "양산 시작" of nobody knows what says nothing
                 label, hits = line
