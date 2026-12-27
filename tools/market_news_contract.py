@@ -205,6 +205,17 @@ def main():
         assert lines(*[title] * 3) == [said], (title, lines(*[title] * 3))
     truce = mn.cause(rows('뉴욕증시, 미중 반도체 무역휴전 연장에 상승', '뉴욕증시, 미중 무역휴전 연장에 상승', '미중 무역휴전 연장 소식에 뉴욕증시 상승'), 'US', 1)
     assert truce['causes'][0]['label'].startswith('미중 무역휴전 연장'), truce
+    # Codex on #133: one newsroom is one vote, and a first shipment is not mass production.
+    def voices(*pairs):
+        return [item['headline'] for item in mn.stocks_today([{'seen': '2026-12-22T01:00:00+00:00', 'host': host, 'url': f'https://{host}/{i}', 'title': title} for i, (host, title) in enumerate(pairs)])]
+    one, two, three = 'www.edaily.co.kr', 'www.etoday.co.kr', 'www.hani.co.kr'
+    done, talks = '삼성전자, 냉각업체 모덱서스 인수 완료', '삼성전자, 냉각업체 모덱서스 인수 논의'
+    assert voices((one, done), (one, done + ' 발표'), (one, done + ' 공시'), (two, talks), (three, talks)) == ['삼성전자, 냉각업체 모덱서스 인수 추진']
+    made, sent = '포스코퓨처엠, LFP 양극재 양산 시작', '포스코퓨처엠, LFP 양극재 첫 출하'
+    assert voices((one, made), (two, sent), (three, sent)) == ['포스코퓨처엠, LFP 양극재 첫 출하']
+    assert voices((one, made), (two, made), (three, sent)) == ['포스코퓨처엠, LFP 양극재 양산 시작']
+    ship = '한화오션, LNG 운반선 수주'
+    assert voices((one, '한화오션, LNG 운반선 3조원 수주'), (one, '한화오션, LNG 운반선 3조원에 수주'), (two, ship), (three, ship)) == [ship]
     import market_news_us as mu
 
     def english(*titles, seen='2026-12-21T21:30:00+00:00', early='2026-12-21T18:00:00+00:00'):   # the last title is from before the close

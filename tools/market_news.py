@@ -271,7 +271,7 @@ def _says_what(label):
     return bool(words) if rest != label else any(not LABEL_END.match(word) for word in words)
 
 
-def _label(chunks, key, texts=()):
+def _label(chunks, key, texts=()):   # texts: {(newsroom, title)}
     """The shortest common wording, cleaned, or None. Only a phrase that contains the topic word and says what happened."""
     options = Counter()
     for chunk in chunks:
@@ -289,8 +289,8 @@ def _label(chunks, key, texts=()):
         if key in text and LABEL_END.search(text) and 2 <= len(text) <= 20 and not NOISE.search(text) and _says_what(text):
             options[text] += 1
     others = lambda text: [word for word in topics(text) if word != key and not LABEL_END.match(word)]
-    for text in [text for text in options if others(text) and texts]:   # one title's own detail is not what the others said
-        if not all(sum(word in title for title in set(texts)) >= 2 for word in others(text)):
+    for text in [text for text in options if others(text) and texts]:   # one newsroom's own detail is not what the others said
+        if not all(len({who for who, title in texts if word in title}) >= 2 for word in others(text)):
             del options[text]
     if not options:
         return None
@@ -352,12 +352,12 @@ def cause(rows, market, sign, minimum=MIN_OUTLETS):
         return {'key': key.lstrip('*'), 'label': label, 'outlets': len({outlet(row['host']) for row in found}),
                 'links': picked[:3]}
 
-    told = defaultdict(set)   # every title of the day that names the topic, to check a detail against
+    told = defaultdict(set)   # every (newsroom, title) of the day that names the topic, to check a detail against
     for row in rows:
         text = tidy(row['title'])
         for key in ranked[:12]:
             if key in text:
-                told[key].add(text)
+                told[key].add((outlet(row['host']), text))
     taken = set()
     for key in ranked:
         if votes[key] < minimum or len(out['causes']) == 2:
@@ -533,9 +533,12 @@ _STATES = {
 }
 
 
-def _state(kind, texts):
-    """How far a deal got, when at least half of the titles say the same."""
-    votes = [next((state for state, pattern in _STATES[kind] if re.search(pattern, text)), '') for text in texts]
+def _state(kind, hits):
+    """How far a deal got, when at least half of the newsrooms say the same. One newsroom is one vote, its most careful title."""
+    order, said = [state for state, _ in _STATES[kind]] + [''], defaultdict(set)
+    for row, text in hits:
+        said[outlet(row['host'])].add(next((state for state, pattern in _STATES[kind] if re.search(pattern, text)), ''))
+    votes = [min(states, key=order.index) for states in said.values()]
     state, count = Counter(votes).most_common(1)[0]
     if state and count * 2 >= len(votes):
         return state
@@ -579,10 +582,14 @@ def _object(hits, event):
     return Counter(found[best].values()).most_common(1)[0][0], [hits[number] for number in naming(core)]
 
 
-def _won(texts):
-    """The amount at least two titles give, never one end of a range ("55조~75조")."""
-    found = Counter(m for text in texts for m in set(re.findall(r'(?<![~∼～\d])(?<![~∼～]\s)(?<!\d[.,])(?:\d[\d,.]*조\s?)?\d[\d,.]*(?:조|억)(?!\s?\d|\s?(?:원\s?)?[~∼～]|\s?여?\s?(?:달러|불|유로|엔|위안|파운드|루피|주(?![가-힣])|弗|美))', text)))
-    return next((f'{amount}원' for amount, n in found.most_common(1) if n >= 2), '')
+def _won(hits):
+    """The amount at least two newsrooms give, never one end of a range ("55조~75조")."""
+    found = defaultdict(set)
+    for row, text in hits:
+        for amount in re.findall(r'(?<![~∼～\d])(?<![~∼～]\s)(?<!\d[.,])(?:\d[\d,.]*조\s?)?\d[\d,.]*(?:조|억)(?!\s?\d|\s?(?:원\s?)?[~∼～]|\s?여?\s?(?:달러|불|유로|엔|위안|파운드|루피|주(?![가-힣])|弗|美))', text):
+            found[amount].add(outlet(row['host']))
+    amount = max(found, key=lambda amount: len(found[amount]), default='')
+    return f'{amount}원' if len(found.get(amount, ())) >= 2 else ''
 
 
 def _event_line(label, event, hits):
@@ -592,17 +599,17 @@ def _event_line(label, event, hits):
         kind = next((f'{kind}분할' for kind in ('인적', '물적') if sum(kind in text for text in texts) * 2 > len(texts)), None)
         if not kind:
             return None
-        state = _state('분할', texts)
+        state = _state('분할', hits)
         return f'{kind} {state}'.strip(), hits
     if label == '자사주 매입·소각':
-        return f'{_won(texts)} {label}'.strip(), hits
+        return f'{_won(hits)} {label}'.strip(), hits
     if label not in ('양산·출하 시작', '인수 추진', '합병', '수주', '공급 계약', '기술수출', '압수수색', '과징금'):
         return label, hits   # these words already say what happened
-    money = _won(texts)
+    money = _won(hits)
     if label == '합병':
         mates = Counter(name for text in texts for name, pattern in (*PARTNERS, ('스페이스X', re.compile('스페이스X'))) if pattern.search(text))
         mate = next((name for name, n in mates.most_common(1) if n * 2 > len(texts)), None)
-        state = _state('합병', texts)
+        state = _state('합병', hits)
         return (f'{_with(mate)} 합병 {state}'.strip(), hits) if mate else None
     if label == '압수수색':
         crimes = Counter(word for text in texts for word in {re.sub(r'\s', '', m) for m in _CRIME.findall(text)})
@@ -618,12 +625,16 @@ def _event_line(label, event, hits):
         return (f'{money} {label}', hits) if money and label in ('수주', '공급 계약') else None
     phrase, hits = thing
     if label == '인수 추진':
-        state = _state('인수', [text for _, text in hits])
+        state = _state('인수', hits)
         return f'{phrase} 인수 {state}'.strip(), hits
     if label in ('수주', '공급 계약'):
         phrase = _with(phrase) if label == '공급 계약' and any(text.startswith(phrase + ',') for _, text in hits) else phrase
-        return ' '.join(filter(None, (phrase, _won([text for _, text in hits]), label))), hits
-    return f"{phrase} {'양산 시작' if label == '양산·출하 시작' and any('양산' in text for _, text in hits) else '첫 출하' if label == '양산·출하 시작' else label}", hits
+        return ' '.join(filter(None, (phrase, _won(hits), label))), hits
+    if label == '양산·출하 시작':   # the first shipment is not mass production: say what most newsrooms say
+        everyone = {outlet(row['host']) for row, _ in hits}
+        making, sending = ({outlet(row['host']) for row, text in hits if word in text} for word in ('양산', '출하'))
+        label = '양산 시작' if len(making) * 2 > len(everyone) else '첫 출하' if len(sending) * 2 > len(everyone) else label
+    return f'{phrase} {label}', hits
 
 
 def _with(name):
