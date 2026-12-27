@@ -50,7 +50,8 @@ CRITICAL_SIGNAL_MAX_AGE_HOURS = {
     'usd_krw': 72.0,
     'us10y': 96.0,
     'dxy': 96.0,
-    'wti': 72.0,
+    # CME oil stops from Thursday evening to Sunday evening on a Friday holiday (73-77h).
+    'wti': 96.0,
     'gold': 96.0,
     'vix': 72.0,
 }

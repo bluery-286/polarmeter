@@ -13,7 +13,7 @@ KST = ZoneInfo('Asia/Seoul')
 
 MAX_STALE_SIGNAL_AGE_HOURS = {
     'sp500': 72, 'nasdaq100': 72, 'iwm': 72, 'soxx': 72, 'smh': 72,
-    'eem': 72, 'vix': 72, 'usd_krw': 72, 'wti': 72,
+    'eem': 72, 'vix': 72, 'usd_krw': 72, 'wti': 96,
     'kospi': 96, 'kosdaq': 96, 'kr_samsung': 96, 'us10y': 96,
     'dxy': 96, 'gold': 96,
 }
