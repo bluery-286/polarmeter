@@ -22,6 +22,19 @@ def batches(doc):
         yield from doc[group].values()
 
 
+def readable(links):
+    """No release inside the 72-hour window is normal (holidays). Only a run that read no source at all is a failure."""
+    return any(g['status'] not in ('failed', 'invalid') for g in batches(links))
+
+
+def live(group, now):
+    """Whether a public batch still has a release the app would show. An expired one cannot be lost."""
+    from verified_releases import kr_day_start, v3
+    return any(now - (v3.release_date(r['publishedAt']) if 'publishedAt' in r
+                      else kr_day_start(datetime.fromisoformat(r['releaseDate']))) <= v3.WINDOW
+               for r in group['items'])
+
+
 def published():
     """The links file that is public now. A failed read stops the job, so nothing is overwritten."""
     return json.loads(git('cat-file', 'blob', head('refs/heads/gh-pages') + ':official-links.json'))
@@ -35,7 +48,7 @@ def begin(now):
     prior = json.loads(git('cat-file', 'blob', base + ':official-links.json'))
     if prior['schema'] != 'official-news-links-v3':
         raise ValueError('unexpected baseline')
-    last = max(instant(g['collectedAt']) for g in batches(prior) if g['items'])
+    last = max(instant(g['collectedAt']) for g in batches(prior) if g.get('collectedAt'))   # also when no release is listed
     slot = now.replace(minute=7 if now.weekday() < 5 else 17, second=0, microsecond=0)
     if now < slot:
         prev = now - 60*MIN
@@ -60,7 +73,8 @@ def preserve(prior, links, audit):
     if prior is None:
         return
     from verified_releases import retain_on_timeout
-    kept = retain_on_timeout(prior, links, audit, datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    kept = retain_on_timeout(prior, links, audit, now)
     if os.environ['GITHUB_EVENT_NAME'] != 'workflow_dispatch':
         return
     if (prior.get('blsCalculatedCpi', {}).get('status') == 'ok'
@@ -70,7 +84,7 @@ def preserve(prior, links, audit):
         for k, old in prior[group].items():
             if group == 'supplement' and k in kept:
                 continue
-            if old['items'] and links[group][k]['status'] in ('failed', 'invalid', 'unconfirmed'):
+            if links[group][k]['status'] in ('failed', 'invalid', 'unconfirmed') and live(old, now):
                 raise ValueError('lost links')
     if (links['treasuryCmt']['status'] != 'ok'
             or any(old['status'] == 'ok' and links['statistics']['rows'][k]['status'] != 'ok'

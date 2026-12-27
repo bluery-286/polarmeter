@@ -85,7 +85,7 @@ jobs:
           from display_statistics import keep_last, statistics
           import os
           from datetime import datetime, timezone
-          from links_slot import begin, preserve, published
+          from links_slot import begin, preserve, published, readable
           prior = begin(datetime.now(timezone.utc))
           audit = {}
           links = collect(audit=audit)
@@ -96,10 +96,10 @@ jobs:
           stats = keep_last(statistics(), prior or published())   # links_only has no prior
           if (set(links) != {'schema','markets','supplement'} or links['schema'] != 'official-news-links-v3'
                   or set(links['markets']) != {'KR','US'} or set(links['supplement']) != {'EIA','MODS','MOTIR'}
-                  or not any(g['items'] for groups in (links['markets'], links['supplement']) for g in groups.values())
+                  or not readable(links)
                   or stats['schema'] != 'bis-display-v1' or 'ofr' in stats
                   or set(stats['rows']) != {'bis_us_neer_broad','bis_kr_policy','bis_us_policy_mid','bis_kr_cpi_yoy','bis_us_cpi_yoy'}):
-              raise ValueError('No usable links or unexpected scope. Retain existing Pages.')
+              raise ValueError('No readable source or unexpected scope. Retain existing Pages.')
           print('bis-outcome', *(k + '=' + r['status'] for k, r in stats['rows'].items()))
           links['statistics'] = stats
           from bls_daily import for_job
