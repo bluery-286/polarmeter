@@ -519,12 +519,17 @@ def _event(text, pattern, event, label):
 
 
 # An event line has to say what was made, bought or won, and how far a deal got. Both come from the titles themselves.
-_MONEY = re.compile(r'(?:약\s?)?\d[\d,.]*\s?(?:조|억|兆|億|만)[\d,.조억만\s]*(?:여\s?)?(?:원|달러|유로)?(?:에|을|를|으로)?|\$\d[\d,.]*')
+_MONEY = re.compile(r'(?:약\s?)?\d[\d,.]*\s?(?:조|억|兆|億|만)[\d,.조억만\s]*(?:여\s?)?(?:원|달러|유로)?(?:에|을|를|으로)?|(?:US)?\$\s?\d[\d,.]*(?:\s?(?:million|billion|trillion|mln|bln|mn|bn|[MB])\b)?|\d[\d,.]*\s?(?:million|billion|trillion|mln|bln|mn|bn)\b(?:\s?(?:달러|유로|USD|EUR))?', re.I)
 _NOT_OBJECT = re.compile(r'^(?:세계|국내|업계|역대|사상|창사|이래|이후|최초|최대|최고|첫|조기|초대형|대형|대규모|규모|상당|본격|본격화|추진|검토|공식화|논의|협상|협의|임박|완료|마무리|시작|돌입|'
                          r'개시|성공|체결|계약|결정|의결|발표|확정|공시|단독|신규|추가|연속|동시|차세대|신제품|제품|기업|업체|회사|사업|그룹|본사|현지|글로벌|시장|공략|확대|강화|개발|생산|양산|출하|인수|인수전|합병|'
                          r'합병설|인수설|수주|공급|기술|기술수출|기술이전|압수수색|과징금|부과|경찰|검찰|공정위|중수청|블룸버그|로이터|머스크|일론|이르면|빠르면|내달|다음|연내|연말|올해|내년|이번|이틀|오늘|미국|美|미|미서|미국서|중국|'
-                         r'中|일본|日|한국|韓|의혹|혐의|관련|특별위|특별위원회|양사|지분|전량|잭팟|잭폿|빅딜|메가|딜|세기|AI|및|등|위해|통해|에서|으로|직원|주주|주가|강세|특징주)$')
-_PLACE = re.compile(r'^(미국|필리핀|싱가포르|호주|유럽|인도|베트남|브라질|사우디|캐나다|폴란드|독일|美|中|日)서$')
+                         r'中|일본|日|한국|韓|의혹|혐의|관련|특별위|특별위원회|양사|지분|전량|잭팟|잭폿|빅딜|메가|딜|세기|million|billion|trillion|USD|EUR|달러|유로|엔|위안|AI|및|등|위해|통해|에서|으로|직원|주주|주가|강세|특징주)$')
+_COUNTRY = re.compile(r'^(?:미국|멕시코|캐나다|브라질|칠레|페루|아르헨티나|콜롬비아|파나마|필리핀|싱가포르|인도네시아|인도|베트남|태국|말레이시아|캄보디아|라오스|미얀마|방글라데시|파키스탄|대만|홍콩|몽골|호주|뉴질랜드|유럽|영국|'
+                      r'프랑스|독일|이탈리아|스페인|포르투갈|네덜란드|벨기에|스위스|오스트리아|스웨덴|노르웨이|덴마크|핀란드|폴란드|체코|헝가리|루마니아|불가리아|그리스|우크라이나|튀르키예|터키|러시아|카자흐스탄|우즈베키스탄|'
+                      r'투르크메니스탄|사우디|사우디아라비아|UAE|아랍에미리트|카타르|쿠웨이트|오만|바레인|이라크|이란|이스라엘|요르단|이집트|리비아|알제리|모로코|나이지리아|앙골라|가나|케냐|탄자니아|모잠비크|에티오피아|남아공|'
+                      r'중동|동남아|아시아|아프리카|남미|북미|중남미|해외|美|中|日)$')
+# "멕시코서" is where, not what. A few things end in the same letter.
+_PLACE = re.compile(r'^(?!.*(?:센서|프로세서|보고서|계약서|각서|증서|문서|부서|도서)$)([가-힣]{2,}|UAE|美|中|日)서$')
 _CRIME = re.compile(r'배임|횡령|기술\s?유출|담합|뇌물|탈세|분식회계|주가조작|시세조종|부당거래|내부거래|입찰비리|중대재해|사망\s?사고')
 _STATES = {
     '인수': (('무산', r'무산|결렬|철회|불발|취소|좌초'), ('추진', r'추진|협상|협의|논의|임박|검토|막바지|단계|앞두|앞둔|나선|나서|타진|저울질|인수전|인수설|할\s?듯'), ('완료', r'완료|마무리|품었|품에')),
@@ -542,12 +547,13 @@ def _state(kind, hits):
     state, count = Counter(votes).most_common(1)[0]
     if state and count * 2 > len(votes):
         return state
-    return '추진' if kind == '합병' or '추진' in votes else ''   # never sound settled when it may not be
+    return '추진' if kind in ('합병', '인수') or '추진' in votes else ''   # never sound settled when it may not be
 
 
 def _object(hits, event):
     """(phrase, the hits that name it) for what an event is about, when three newsrooms name the same thing, or None."""
     whole = {}   # row number: its words before the event, cleaned
+    places = set()   # words a title used as a place: "멕시코서", "텍사스에서"
     found = defaultdict(dict)   # phrase without spaces: {row number: the phrase as written}
     for number, (_, text) in enumerate(hits):
         body = text[:event.search(text).start()] + ' '
@@ -556,6 +562,7 @@ def _object(hits, event):
         body = re.sub(r'\s규모(?:의)?(?=\s)|[美中日韓](?=[가-힣A-Za-z]{2})', ' ', body)
         body = re.sub(r'\d+\s?(?:척|건|가구|기|대|곳|%|단|세대|분기|월|일|년|차)(?:만에?|간)?(?=\s|$)', ' | ', _MONEY.sub(' ', body))
         for part in re.split(r'[^A-Za-z0-9가-힣美中日\s\-&+]', body):
+            places.update(word[:-2] if word.endswith('에서') else word[:-1] for word in part.split() if _PLACE.match(word))
             words = [_PLACE.sub(r'\1', re.sub(r'(?<=..)(?:에서|으로|에게|에|을|를|은|는|의)$', '', word)) for word in part.split()]
             whole[number] = whole.get(number, '') + '|' + ''.join(words)
             for start in range(len(words)):
@@ -572,12 +579,15 @@ def _object(hits, event):
     def newsrooms(key):
         return len({outlet(hits[number][0]['host']) for number in naming(key)})
 
-    named = [key for key in found if newsrooms(key) >= MIN_OUTLETS and key != 'LNG' and not _PLACE.match(key + '서')]   # a cargo is not a ship, and a country is not what was won
+    def where(key):   # nothing but places, or a place at the end: "텍사스", "미국 텍사스"
+        return any(word in places or _COUNTRY.match(word) for phrase in found[key].values() for word in phrase.split()[-1:])
+
+    named = [key for key in found if newsrooms(key) >= MIN_OUTLETS and key != 'LNG' and not where(key)]   # a cargo is not a ship, and a country is not what was won
     if not named:
         return None
     core = max(named, key=lambda key: (newsrooms(key), len(key), key))
     # Two newsrooms are enough to say more about the thing that three already name.
-    longer = [key for key in found if core in key and newsrooms(key) >= 2 and newsrooms(key) * 2 >= newsrooms(core)]
+    longer = [key for key in found if core in key and not where(key) and newsrooms(key) >= 2 and newsrooms(key) * 2 >= newsrooms(core)]
     best = max(longer, key=lambda key: (len(key), newsrooms(key), key))
     return Counter(found[best].values()).most_common(1)[0][0], [hits[number] for number in naming(core)]
 
@@ -587,11 +597,20 @@ def _won(hits):
     found = defaultdict(set)
     for row, text in hits:
         text = re.sub(r'(?:이틀|사흘|누적|연간|이달|올해|합계|총)[^…⋯,\d]{0,6}[\d.,]+\s?(?:조|억)', ' ', text)   # a running total is not this deal
+        text = re.sub(r'(?:매출액?|영업익|영업이익|순이익|순익|시총|시가총액|자산)[^…⋯,\d]{0,6}\d[\d,.]*\s?(?:조|억)(?:\s?\d[\d,.]*억)?', ' ', text)   # nor is the company's own size
         for amount in re.findall(r'(?<![~∼～\d])(?<![~∼～]\s)(?<!\d[.,])(?:\d[\d,.]*조\s?)?\d[\d,.]*(?:조|억)(?!\s?\d|\s?(?:원\s?)?[~∼～]|\s?여?\s?(?:달러|불|유로|엔|위안|파운드|루피|주(?![가-힣])|弗|美))', text):
             found[amount].add(outlet(row['host']))
     most = max(map(len, found.values()), default=0)
     best = [amount for amount, who in found.items() if len(who) == most]
     return f'{best[0]}원' if most >= 2 and len(best) == 1 else ''   # two amounts with equal support are no agreement
+
+
+def _fine(text):
+    """The words of a title around its fine and the amount beside it: another figure in the title is not the fine."""
+    amount = r'\d[\d,.]*\s?(?:조|억)(?:\s?\d[\d,.]*억)?'
+    after = re.search(r'과징금[^\d…⋯,]{0,10}' + amount + r'.{0,8}', text)
+    before = re.search(r'(?:매출액?|영업익|영업이익|순이익|순익|시총|시가총액|자산)?[^\d…⋯,]{0,6}' + amount + r'[^\d…⋯,]{0,8}과징금', text)
+    return (after or before or [''])[0]
 
 
 def _event_line(label, event, hits, against=()):
@@ -622,6 +641,7 @@ def _event_line(label, event, hits, against=()):
         who = f'전 {former[0]} ' if len(former) * 2 > len(named) else ''
         return (f'{who}{crime} 의혹 압수수색', named) if len({outlet(row['host']) for row, _ in named}) >= MIN_OUTLETS else None
     if label == '과징금':
+        money = _won([(row, _fine(text)) for row, text in hits])
         return (f'과징금 {money}', hits) if money else None
     thing = _object(hits, event)
     if not thing:
