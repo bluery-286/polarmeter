@@ -157,6 +157,18 @@ def main() -> None:
     assert not freshness.tolerated_us_session_gap('sp500', older_us_session, christmas_weekend, 72.0)
     assert freshness.hard_stale_ok_error('sp500', older_us_session, christmas_weekend, 72.0)
 
+    # Oil: the last trade before Christmas 2026 was Thursday 13:45 New York, the next one Sunday 18:00.
+    # The 72-hour limit stopped every publish from Sunday 14:25 New York, while gold (96h) passed.
+    oil_limit = freshness.CRITICAL_SIGNAL_MAX_AGE_HOURS['wti']
+    assert oil_limit == freshness.CRITICAL_SIGNAL_MAX_AGE_HOURS['gold'] == freshness.cache.MAX_STALE_SIGNAL_AGE_HOURS['wti']
+    oil_christmas = {'status': 'ok', 'dataAsOf': '2026-12-24T18:44:59Z'}
+    oil_reopen = datetime(2026, 12, 27, 18, 30, tzinfo=market_calendar.NY_ZONE)
+    assert freshness.hard_stale_ok_error('wti', oil_christmas, oil_reopen, oil_limit) is None
+    oil_new_year = {'status': 'ok', 'dataAsOf': datetime(2026, 12, 31, 17, 0, tzinfo=market_calendar.NY_ZONE).isoformat()}
+    assert freshness.hard_stale_ok_error('wti', oil_new_year, datetime(2027, 1, 3, 18, 30, tzinfo=market_calendar.NY_ZONE), oil_limit) is None
+    # A price that stays stopped after the reopen is still refused.
+    assert freshness.hard_stale_ok_error('wti', oil_christmas, datetime(2026, 12, 28, 14, 0, tzinfo=market_calendar.NY_ZONE), oil_limit)
+
     # Only an identified US CPI event inherits the US release calendar.
     cpi_preview = 'Nasdaq 100: Tech Stocks Lead Monday’s Pre-Market Bid Ahead of US CPI'
     assert not pages_smoke.is_expired_cpi_preview(
