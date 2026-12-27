@@ -534,13 +534,13 @@ _STATES = {
 
 
 def _state(kind, hits):
-    """How far a deal got, when at least half of the newsrooms say the same. One newsroom is one vote, its most careful title."""
+    """How far a deal got, when most newsrooms say the same. One newsroom is one vote, its most careful title."""
     order, said = [state for state, _ in _STATES[kind]] + [''], defaultdict(set)
     for row, text in hits:
         said[outlet(row['host'])].add(next((state for state, pattern in _STATES[kind] if re.search(pattern, text)), ''))
     votes = [min(states, key=order.index) for states in said.values()]
     state, count = Counter(votes).most_common(1)[0]
-    if state and count * 2 >= len(votes):
+    if state and count * 2 > len(votes):
         return state
     return '추진' if kind == '합병' or '추진' in votes else ''   # never sound settled when it may not be
 

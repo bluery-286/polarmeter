@@ -211,6 +211,7 @@ def main():
     one, two, three = 'www.edaily.co.kr', 'www.etoday.co.kr', 'www.hani.co.kr'
     done, talks = '삼성전자, 냉각업체 모덱서스 인수 완료', '삼성전자, 냉각업체 모덱서스 인수 논의'
     assert voices((one, done), (one, done + ' 발표'), (one, done + ' 공시'), (two, talks), (three, talks)) == ['삼성전자, 냉각업체 모덱서스 인수 추진']
+    assert voices((one, done), (two, done), (three, talks), ('www.chosun.com', talks)) == ['삼성전자, 냉각업체 모덱서스 인수 추진'], 'a tie is not done'
     made, sent = '포스코퓨처엠, LFP 양극재 양산 시작', '포스코퓨처엠, LFP 양극재 첫 출하'
     assert voices((one, made), (two, sent), (three, sent)) == ['포스코퓨처엠, LFP 양극재 첫 출하']
     assert voices((one, made), (two, made), (three, sent)) == ['포스코퓨처엠, LFP 양극재 양산 시작']
