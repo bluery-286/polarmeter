@@ -120,7 +120,7 @@ def main():
     # A named event, and no cut-off label.
     event = mn.cause(rows('젠슨 황 복귀에 코스피 급등', '코스피, 젠슨 황 복귀에 6% 상승', '젠슨 황 복귀 훈풍에 코스피 강세'), 'KR', 1)
     assert event['causes'][0]['label'].startswith('젠슨 황 복귀'), event
-    assert mn._label(['엔비디아발 반도체주'], '엔비디아') == '엔비디아 관련 소식'
+    assert mn._label(['엔비디아발 반도체주'], '엔비디아') is None
     assert mn.outlet('evil-edaily.co.kr') is None and mn.outlet('www.edaily.co.kr:443') is None
 
     # File reading: only Korean rows with a title; broken or missing files are None.
@@ -156,7 +156,7 @@ def main():
         result['stocks'] = mn.stocks_today(rows('[특징주] 한화에어로, 국방비 증액 기대에 4%대 강세', *['한화오션, 삼성중공업 기술 유출 의혹에 압수수색'] * 3),
                                             official={'한화에어로스페이스': {'2026-12-22': 5.26}})
         assert [(item['headline'], item['tone'], item['outlets']) for item in result['stocks']] == \
-            [('한화에어로스페이스 5.3% 상승, 국방비 증액 기대', 1, 1), ('한화오션, 압수수색', -1, 3)], result['stocks']
+            [('한화에어로스페이스 5.3% 상승, 국방비 증액 기대', 1, 1), ('한화오션, 기술유출 의혹 압수수색', -1, 3)], result['stocks']
         assert not refused(result)
         for change in (lambda t: t.update(name='모르는 회사'), lambda t: t.update(headline='기사 제목 그대로'), lambda t: t.update(headline='한화에어로스페이스 4%대 상승'), lambda t: t.update(tone=2),
                        lambda t: t.update(outlets=0), lambda t: t['links'][0].update(url='https://evil.example/1')):
@@ -182,6 +182,29 @@ def main():
     assert lines(*['구글, 현대차와 자율주행 협력'] * 3) == ['구글(알파벳), 현대차와 협력']
     assert lines(*['현대차·구글…자율주행 협력'] * 3) == ['구글(알파벳), 현대차와 협력'], 'both sides may stand before the dots'
     assert lines(*['삼성전자 하락…자율주행 협력 확대'] * 3) == []
+    # A line says what happened, or is left out: "연장 관련 소식" and "양산·출하 시작" told a reader nothing.
+    truce = mn.cause(rows('뉴욕증시, 미·중 무역휴전 연장에 상승', '미중 무역 휴전 연장에 뉴욕증시 이틀째 상승', '미중 무역휴전 연장에 나스닥 강세'), 'US', 1)
+    assert [item['label'] for item in truce['causes']] == ['미중 무역휴전 연장'], truce
+    assert mn.cause(rows(*['뉴욕증시, 연장에 상승'] * 3), 'US', 1)['causes'] == []
+    assert mn.cause(rows(*['코스피, 알파벳 쇼크에 급락'] * 3), 'KR', -1)['causes'] == [], 'who, but not what'
+    for label, said in (('연장', False), ('규제 우려', False), ('알파벳발 쇼크', False), ('젠슨 황 리스크', False), ('젠슨 황 복귀', True), ('엔비디아 호실적', True),
+                        ('오픈AI 매출 부진 소식', True), ('데이터센터 규제 우려', True), ('산타랠리 기대', True)):
+        assert mn._says_what(label) is said, label
+    assert lines('SK하이닉스, 차세대 HBM4E 양산 돌입', 'SK하이닉스, HBM4E 8단 조기 양산 시작', 'SK하이닉스, 업계 첫 HBM4E 양산 개시·양산 시작') == ['SK하이닉스, HBM4E 양산 시작']
+    assert lines(*['SK하이닉스, 양산 시작'] * 3) == [], 'nobody knows what'
+    assert lines('SK하이닉스, HBM4E 양산 시작', 'SK하이닉스, 낸드 양산 시작', 'SK하이닉스, 이미지센서 양산 시작') == [], 'three different things are no agreement'
+    assert lines(*['GS건설·포스코이앤씨, 필리핀서 5719억원 규모 도로공사 수주'] * 3) == ['GS건설, 필리핀 도로공사 5719억원 수주'], 'the partner is not what was won'
+    assert lines(*['테슬라·스페이스X 합병 논의'] * 3) == ['테슬라, 스페이스X와 합병 추진'], 'talks are not a merger'
+    assert lines(*['삼성전자, 냉각업체 모덱서스 인수 완료'] * 3) == ['삼성전자, 냉각업체 모덱서스 인수 완료']
+    assert lines(*['경찰, LG엔솔 전 사장 배임 혐의 압수수색'] * 3) == ['LG에너지솔루션, 전 사장 배임 의혹 압수수색'], 'a former head is not the company'
+    assert lines(*['카카오, 55조~75조원 자사주 소각'] * 3) == ['카카오, 자사주 매입·소각'], 'one end of a range is no amount'
+    # Chris: foreign money is not won, "almost done" is not done, and one title's extra word is not the others'.
+    for title, said in (('한화오션, LNG 운반선 3억유로 수주', '한화오션, LNG 운반선 수주'), ('한화오션, LNG 운반선 3억여 달러 수주', '한화오션, LNG 운반선 수주'),
+                        ('카카오, 55조 ~ 75조원 자사주 소각', '카카오, 자사주 매입·소각'), ('삼성전자, 냉각업체 모덱서스 인수 완료 임박', '삼성전자, 냉각업체 모덱서스 인수 추진'),
+                        ('삼성전자, 냉각업체 모덱서스 인수 논의', '삼성전자, 냉각업체 모덱서스 인수 추진'), ('카카오, 인적분할 추진', '카카오, 인적분할 추진')):
+        assert lines(*[title] * 3) == [said], (title, lines(*[title] * 3))
+    truce = mn.cause(rows('뉴욕증시, 미중 반도체 무역휴전 연장에 상승', '뉴욕증시, 미중 무역휴전 연장에 상승', '미중 무역휴전 연장 소식에 뉴욕증시 상승'), 'US', 1)
+    assert truce['causes'][0]['label'].startswith('미중 무역휴전 연장'), truce
     import market_news_us as mu
 
     def english(*titles, seen='2026-12-21T21:30:00+00:00', early='2026-12-21T18:00:00+00:00'):   # the last title is from before the close
