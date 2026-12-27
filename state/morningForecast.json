@@ -32,8 +32,8 @@
     "ko": "신호가 이 정도로 약한 날은 종가 방향이 56%만 맞았어요. 맞히는 척하지 않을게요."
    },
    "title": {
-    "en": "No call for Monday",
-    "ko": "월요일은 방향을 내지 않아요"
+    "en": "No call today",
+    "ko": "오늘은 방향을 내지 않아요"
    }
   },
   "inputs": {
@@ -70,7 +70,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-24T18:47:55Z",
+ "generatedAt": "2026-12-27T15:26:56Z",
  "ledger": [
   {
    "actual": {
