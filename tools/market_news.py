@@ -75,9 +75,10 @@ CARRIER = {'우려', '여파', '영향', '충격', '쇼크', '악재', '공포',
 WIDE = {'미국', '美', '중국', '中', '일본', '日', '국내', '글로벌', '반도체', '반도체주', '기술주', '빅테크', 'AI', 'AI주', '시장', '주가', '정부', '대중',
         '업종', '종목', '투자', '경제', '정책', '실적', '금리', '물가', '환율', '유가', '트럼프', '연준', '관세', 'CPI', 'PCE', '이란', '중동', '지정학', '수출통제', '증안펀드', '긴축', '저가', '반발', '매수세', '주식', '실망', '오늘', '이번'}
 REASON_END = re.compile(r'(?:우려|여파|영향|충격|쇼크|악재|공포|훈풍|호재|기대감?|소식|부담|리스크|불안|강화|완화|복귀|귀환|가결|통과|합의|인상|인하|부진|전망)')
-LABEL_END = re.compile('(?:' + REASON_END.pattern + r'|호실적|흑자|적자|동결|공식화|압승|완패|상장|사임|타결|결렬|규제|파산|해킹|중단)$')
+LABEL_END = re.compile('(?:' + REASON_END.pattern + r'|호실적|흑자|적자|동결|공식화|압승|완패|상장|사임|타결|결렬|규제|파산|해킹|중단|연장|서명|발효|체결|승인|유예|연기|철회|취소|무산|임박|본격화|해제)$')
 SAME = (('앤스로픽', '앤트로픽'), ('외인', '외국인'), ('젠슨황', '젠슨 황'), ('수출규제', '수출통제'), ('수출 규제', '수출통제'), ('수출 통제', '수출통제'),
-        ('반도체 규제', '반도체 수출통제'), ('증시안정펀드', '증안펀드'), ('發', '발 '), ('산타 랠리', '산타랠리'))
+        ('반도체 규제', '반도체 수출통제'), ('증시안정펀드', '증안펀드'), ('發', '발 '), ('산타 랠리', '산타랠리'),
+        ('미·중', '미중'), ('미ㆍ중', '미중'), ('한·미', '한미'), ('한ㆍ미', '한미'), ('무역 휴전', '무역휴전'))
 
 
 def _fetch(stamp, opener=urllib.request.urlopen, english=False):
@@ -229,7 +230,7 @@ THEMES = (
     ('tariff', -1, '관세 우려', r'관세[^…⋯·,]{0,8}(?:우려|충격|쇼크|인상|부과|폭탄|위협|리스크)'),
     ('tariff', 1, '관세 부담 완화', r'관세[^…⋯·,]{0,8}(?:완화|유예|인하|타결|합의|해소)'),
     ('conflict', -1, '지정학 불안', r'(?:지정학|이란|중동|전쟁|호르무즈|북한|대만)[^…⋯·,]{0,8}(?:우려|충돌|리스크|긴장|공습|위기|불안|공포|격화)'),
-    ('conflict', 1, '지정학 긴장 완화', r'휴전|종전|(?:이란|중동|지정학)[^…⋯·,]{0,8}(?:완화|합의|타결|해소)'),
+    ('conflict', 1, '지정학 긴장 완화', r'(?<!무역)(?<!관세)(?<!관세 )휴전|종전|(?:이란|중동|지정학)[^…⋯·,]{0,8}(?:완화|합의|타결|해소)'),
     ('oil', -1, '유가 상승 부담', r'유가[^…⋯·,]{0,6}(?:급등|상승|부담|쇼크|충격)'),
     ('currency', -1, '원화 약세 부담', r'(?:환율[^…⋯·,]{0,6}(?:급등|부담|쇼크|우려)|원화\s?약세)'),
     ('support_fund', 1, '증안펀드 기대', r'증안펀드'),
@@ -261,8 +262,17 @@ def reasons(title):
     return found
 
 
-def _label(chunks, key):
-    """The shortest common wording, cleaned. Only a phrase that contains the topic word is allowed."""
+def _says_what(label):
+    """Does a phrase say what happened, and not only who ("알파벳 쇼크") or that something did ("연장", "규제 우려")?"""
+    rest = re.sub(r'젠슨\s?황', ' ', label)
+    for pattern in [pattern for _, _, pattern in COMPANIES] + [pattern for _, pattern in PARTNERS]:
+        rest = pattern.sub(' ', rest)
+    words = [word for word in topics(rest) if word not in ('미국', '중국', '일본', '국내', '정부', '주가', '이중', '겹악재', '겹호재', '겹', '잇단', '연이은')]
+    return bool(words) if rest != label else any(not LABEL_END.match(word) for word in words)
+
+
+def _label(chunks, key, texts=()):   # texts: {(newsroom, title)}
+    """The shortest common wording, cleaned, or None. Only a phrase that contains the topic word and says what happened."""
     options = Counter()
     for chunk in chunks:
         # "X 충격에 반도체주 약세" names X: keep the clause that holds the topic.
@@ -276,10 +286,18 @@ def _label(chunks, key):
         if len(text) > 3 and not text.endswith('물가'):
             text = re.sub(r'(에|로|으로|은|는|이|가|을|를|의)$', '', text)
         # A public label must read as a reason ("젠슨 황 복귀"), not as a cut piece ("엔비디아발 반도체주").
-        if key in text and LABEL_END.search(text) and 2 <= len(text) <= 20 and not NOISE.search(text):
+        if key in text and LABEL_END.search(text) and 2 <= len(text) <= 20 and not NOISE.search(text) and _says_what(text):
             options[text] += 1
+    others = lambda text: [word for word in topics(text) if word != key and not LABEL_END.match(word)]
+    for text in [text for text in options if others(text) and texts]:   # one newsroom's own detail is not what the others said
+        if not all(len({who for who, title in texts if word in title}) >= 2 for word in others(text)):
+            del options[text]
     if not options:
-        return f'{key} 관련 소식'
+        return None
+    spaced = Counter()   # "무역휴전" and "무역 휴전" are one wording
+    for text, count in options.items():
+        spaced[text.replace(' ', '')] += count
+    options = {text: spaced[text.replace(' ', '')] for text in options}
     # Agreement first, then the phrase that says more.
     return sorted(options, key=lambda text: (-options[text], -len(text), text))[0]
 
@@ -334,6 +352,12 @@ def cause(rows, market, sign, minimum=MIN_OUTLETS):
         return {'key': key.lstrip('*'), 'label': label, 'outlets': len({outlet(row['host']) for row in found}),
                 'links': picked[:3]}
 
+    told = defaultdict(set)   # every (newsroom, title) of the day that names the topic, to check a detail against
+    for row in rows:
+        text = tidy(row['title'])
+        for key in ranked[:12]:
+            if key in text:
+                told[key].add((outlet(row['host']), text))
     taken = set()
     for key in ranked:
         if votes[key] < minimum or len(out['causes']) == 2:
@@ -343,8 +367,10 @@ def cause(rows, market, sign, minimum=MIN_OUTLETS):
         urls = {row['url'] for row in links[key]}
         if len(urls & taken) * 2 > len(urls):
             continue   # the same reports under another word
+        label = labels.get(key) or _label(chunks[key], key, told[key])
+        if not label:
+            continue   # a word nobody can place, like "연장" alone, is no reason
         taken |= urls
-        label = labels.get(key) or _label(chunks[key], key)
         if all(label != item['label'] for item in out['causes']):
             out['causes'].append(entry(key, label, links[key]))
     if out['causes']:
@@ -418,7 +444,7 @@ def _why(text, sign):
         for chunk in re.split(r'[ㆍ·]', re.split(r'(?<=\S)(?:에도|에|로|으로|속)(?=\s)', piece)[0]):
             chunk = re.sub(r'\s+', ' ', chunk).strip(' ,')
             if not any(pattern.search(chunk) for _, _, pattern in COMPANIES) and WHY_SIDE[sign].search(chunk) \
-                    and not WHY_CUT.search(chunk) and 4 <= len(chunk) <= 18 and len(chunk.split()) >= 2:
+                    and not WHY_CUT.search(chunk) and _says_what(chunk) and 4 <= len(chunk) <= 18 and len(chunk.split()) >= 2:
                 options.append(chunk)
     return _public(options[0]) if options else None
 
@@ -490,6 +516,150 @@ def _event(text, pattern, event, label):
     # The company named first is the subject; "LG엔솔에 공급 계약" and "A와 B" make it the other side.
     return hit.start() == first and hit.start() < what.start() and not re.match(r'(?:에|에게|와|과|발)(?=\s)', text[hit.end():]) \
         and not re.search(r'코스피|코스닥|증시', text[:what.start()])
+
+
+# An event line has to say what was made, bought or won, and how far a deal got. Both come from the titles themselves.
+_MONEY = re.compile(r'(?:약\s?)?\d[\d,.]*\s?(?:조|억|兆|億|만)[\d,.조억만\s]*(?:여\s?)?(?:원|달러|유로)?(?:에|을|를|으로)?|(?:US)?\$\s?\d[\d,.]*(?:\s?(?:million|billion|trillion|mln|bln|mn|bn|[MB])\b)?|\d[\d,.]*\s?(?:million|billion|trillion|mln|bln|mn|bn)\b(?:\s?(?:달러|유로|USD|EUR))?', re.I)
+_NOT_OBJECT = re.compile(r'^(?:세계|국내|업계|역대|사상|창사|이래|이후|최초|최대|최고|첫|조기|초대형|대형|대규모|규모|상당|본격|본격화|추진|검토|공식화|논의|협상|협의|임박|완료|마무리|시작|돌입|'
+                         r'개시|성공|체결|계약|결정|의결|발표|확정|공시|단독|신규|추가|연속|동시|차세대|신제품|제품|기업|업체|회사|사업|그룹|본사|현지|글로벌|시장|공략|확대|강화|개발|생산|양산|출하|인수|인수전|합병|'
+                         r'합병설|인수설|수주|공급|기술|기술수출|기술이전|압수수색|과징금|부과|경찰|검찰|공정위|중수청|블룸버그|로이터|머스크|일론|이르면|빠르면|내달|다음|연내|연말|올해|내년|이번|이틀|오늘|미국|美|미|미서|미국서|중국|'
+                         r'中|일본|日|한국|韓|의혹|혐의|관련|공장|신공장|라인|생산라인|설비|시설|단지|캠퍼스|특별위|특별위원회|양사|지분|전량|잭팟|잭폿|빅딜|메가|딜|세기|million|billion|trillion|USD|EUR|달러|유로|엔|위안|AI|및|등|위해|통해|에서|으로|직원|주주|주가|강세|특징주)$')
+_COUNTRY = re.compile(r'^(?:미국|멕시코|캐나다|브라질|칠레|페루|아르헨티나|콜롬비아|파나마|필리핀|싱가포르|인도네시아|인도|베트남|태국|말레이시아|캄보디아|라오스|미얀마|방글라데시|파키스탄|대만|홍콩|몽골|호주|뉴질랜드|유럽|영국|'
+                      r'프랑스|독일|이탈리아|스페인|포르투갈|네덜란드|벨기에|스위스|오스트리아|스웨덴|노르웨이|덴마크|핀란드|폴란드|체코|헝가리|루마니아|불가리아|그리스|우크라이나|튀르키예|터키|러시아|카자흐스탄|우즈베키스탄|'
+                      r'투르크메니스탄|사우디|사우디아라비아|UAE|아랍에미리트|카타르|쿠웨이트|오만|바레인|이라크|이란|이스라엘|요르단|이집트|리비아|알제리|모로코|나이지리아|앙골라|가나|케냐|탄자니아|모잠비크|에티오피아|남아공|'
+                      r'중동|동남아|아시아|아프리카|남미|북미|중남미|해외|텍사스|루이지애나|조지아|테네시|애리조나|오하이오|인디애나|미시간|켄터키|앨라배마|캘리포니아|플로리다|뉴욕|알래스카|온타리오|퀘벡|'
+                      r'美|中|日)$')
+# "멕시코서" is where, not what. A few things end in the same letter.
+_PLACE = re.compile(r'^(?!.*(?:센서|프로세서|보고서|계약서|각서|증서|문서|부서|도서)$)([가-힣]{2,}|UAE|美|中|日)서$')
+_CRIME = re.compile(r'배임|횡령|기술\s?유출|담합|뇌물|탈세|분식회계|주가조작|시세조종|부당거래|내부거래|입찰비리|중대재해|사망\s?사고')
+_STATES = {
+    '인수': (('무산', r'무산|결렬|철회|불발|취소|좌초'), ('추진', r'추진|협상|협의|논의|임박|검토|막바지|단계|앞두|앞둔|나선|나서|타진|저울질|인수전|인수설|할\s?듯'), ('완료', r'완료|마무리|품었|품에')),
+    '합병': (('결렬', r'결렬|무산|불발|철회|취소|좌초'), ('추진', r'추진|협상|협의|임박|검토|논의|막바지|단계|앞두|앞둔|나선|발표|가속|본격화'), ('완료', r'완료|마무리')),
+    '분할': (('철회', r'철회|무산|취소'), ('연기', r'연기|미뤄|밀렸|밀려|늦춰|한\s?달\s?뒤'), ('추진', r'추진|검토|논의')),
+}
+
+
+def _state(kind, hits):
+    """How far a deal got, when most newsrooms say the same. One newsroom is one vote, its most careful title."""
+    order, said = [state for state, _ in _STATES[kind]] + [''], defaultdict(set)
+    for row, text in hits:
+        said[outlet(row['host'])].add(next((state for state, pattern in _STATES[kind] if re.search(pattern, text)), ''))
+    votes = [min(states, key=order.index) for states in said.values()]
+    state, count = Counter(votes).most_common(1)[0]
+    if state and count * 2 > len(votes):
+        return state
+    return '추진' if kind in ('합병', '인수') or '추진' in votes else ''   # never sound settled when it may not be
+
+
+def _object(hits, event):
+    """(phrase, the hits that name it) for what an event is about, when three newsrooms name the same thing, or None."""
+    whole = {}   # row number: its words before the event, cleaned
+    places = set()   # words a title used as a place: "멕시코서", "텍사스에서"
+    found = defaultdict(dict)   # phrase without spaces: {row number: the phrase as written}
+    for number, (_, text) in enumerate(hits):
+        body = text[:event.search(text).start()] + ' '
+        for _, _, pattern in COMPANIES:   # with whoever stands beside it: "GS건설·포스코이앤씨" won it together
+            body = re.sub(r'(?:[^\s,…⋯|]+[·ㆍ])?[A-Z]*(?:' + pattern.pattern + r')(?:[·ㆍ][^\s,…⋯|]+)?', ' | ', body)
+        body = re.sub(r'\s규모(?:의)?(?=\s)|[美中日韓](?=[가-힣A-Za-z]{2})', ' ', body)
+        body = re.sub(r'\d+\s?(?:척|건|가구|기|대|곳|%|단|세대|분기|월|일|년|차)(?:만에?|간)?(?=\s|$)', ' | ', _MONEY.sub(' ', body))
+        for part in re.split(r'[^A-Za-z0-9가-힣美中日\s\-&+]', body):
+            places.update(word[:-2] if word.endswith('에서') else word[:-1] for word in part.split() if _PLACE.match(word))
+            words = [_PLACE.sub(r'\1', re.sub(r'(?<=..)(?:에서|으로|에게|에|을|를|은|는|의)$', '', word)) for word in part.split()]
+            whole[number] = whole.get(number, '') + '|' + ''.join(words)
+            for start in range(len(words)):
+                for size in (1, 2, 3):
+                    phrase = words[start:start + size]
+                    if len(phrase) == size and not _NOT_OBJECT.match(phrase[0]) and not _NOT_OBJECT.match(phrase[-1]) and not NOISE.search(' '.join(phrase)) \
+                            and 2 <= len(' '.join(phrase)) <= 18 and not any(len(word) < 2 for word in phrase):
+                        found[''.join(phrase)][number] = ' '.join(phrase)
+
+
+    def naming(key):   # "가스복합화력발전소" also names a "발전소"
+        return [number for number, body in whole.items() if key in body]
+
+    def newsrooms(key):
+        return len({outlet(hits[number][0]['host']) for number in naming(key)})
+
+    def where(key):   # nothing but places, or a place at the end: "텍사스", "미국 텍사스"
+        return any(word in places or _COUNTRY.match(word) for phrase in found[key].values() for word in phrase.split()[-1:])
+
+    named = [key for key in found if newsrooms(key) >= MIN_OUTLETS and key != 'LNG' and not where(key)]   # a cargo is not a ship, and a country is not what was won
+    if not named:
+        return None
+    core = max(named, key=lambda key: (newsrooms(key), len(key), key))
+    # Two newsrooms are enough to say more about the thing that three already name.
+    longer = [key for key in found if core in key and not where(key) and newsrooms(key) >= 2 and newsrooms(key) * 2 >= newsrooms(core)]
+    best = max(longer, key=lambda key: (len(key), newsrooms(key), key))
+    return Counter(found[best].values()).most_common(1)[0][0], [hits[number] for number in naming(core)]
+
+
+def _won(hits):
+    """The amount at least two newsrooms give, never one end of a range ("55조~75조")."""
+    found = defaultdict(set)
+    for row, text in hits:
+        text = re.sub(r'(?:이틀|사흘|누적|연간|이달|올해|합계|총)[^…⋯,\d]{0,6}[\d.,]+\s?(?:조|억)', ' ', text)   # a running total is not this deal
+        text = re.sub(r'(?:매출액?|영업익|영업이익|순이익|순익|시총|시가총액|자산)[^…⋯,\d]{0,6}\d[\d,.]*\s?(?:조|억)(?:\s?\d[\d,.]*억)?', ' ', text)   # nor is the company's own size
+        for amount in re.findall(r'(?<![~∼～\d])(?<![~∼～]\s)(?<!\d[.,])(?:\d[\d,.]*조\s?)?\d[\d,.]*(?:조|억)(?!\s?\d|\s?(?:원\s?)?[~∼～]|\s?여?\s?(?:달러|불|유로|엔|위안|파운드|루피|주(?![가-힣])|弗|美))', text):
+            found[amount].add(outlet(row['host']))
+    most = max(map(len, found.values()), default=0)
+    best = [amount for amount, who in found.items() if len(who) == most]
+    return f'{best[0]}원' if most >= 2 and len(best) == 1 else ''   # two amounts with equal support are no agreement
+
+
+def _fine(text):
+    """The words of a title around its fine and the amount beside it: another figure in the title is not the fine."""
+    amount = r'\d[\d,.]*\s?(?:조|억)(?:\s?\d[\d,.]*억)?'
+    after = re.search(r'과징금[^\d…⋯,]{0,10}' + amount + r'.{0,8}', text)
+    before = re.search(r'(?:매출액?|영업익|영업이익|순이익|순익|시총|시가총액|자산)?[^\d…⋯,]{0,6}' + amount + r'[^\d…⋯,]{0,8}과징금', text)
+    return (after or before or [''])[0]
+
+
+def _event_line(label, event, hits, against=()):
+    """(wording, the hits behind it) for an event, or None when the titles do not agree on what it is about.
+    against: titles that say the same deal fell through or was denied. They are no support for the line, but they vote on its state."""
+    texts = [text for _, text in hits]
+    if label == '회사 분할':
+        kind = next((f'{kind}분할' for kind in ('인적', '물적') if sum(kind in text for text in texts) * 2 > len(texts)), None)
+        if not kind:
+            return None
+        state = _state('분할', hits)
+        return f'{kind} {state}'.strip(), hits
+    if label == '자사주 매입·소각':
+        return f'{_won(hits)} {label}'.strip(), hits
+    if label not in ('양산·출하 시작', '인수 추진', '합병', '수주', '공급 계약', '기술수출', '압수수색', '과징금'):
+        return label, hits   # these words already say what happened
+    money = _won(hits)
+    if label == '합병':
+        mates = {name: {outlet(row['host']) for row, text in hits if pattern.search(text)} for name, pattern in (*PARTNERS, ('스페이스X', re.compile('스페이스X')))}
+        mate = max(mates, key=lambda name: len(mates[name]))
+        mate = mate if len(mates[mate]) * 2 > len({outlet(row['host']) for row, _ in hits}) else None   # most newsrooms, not most titles
+        state = _state('합병', [*hits, *(pair for pair in against if mate and mate in pair[1])])
+        return (f'{_with(mate)} 합병 {state}'.strip(), hits) if mate else None
+    if label == '압수수색':
+        crimes = Counter(word for text in texts for word in {re.sub(r'\s', '', m) for m in _CRIME.findall(text)})
+        crime = crimes.most_common(1)[0][0] if crimes else ''
+        named = [(row, text) for row, text in hits if crime and crime in text.replace(' ', '')]
+        former = [m[1] for _, text in named for m in [re.search(r'전\s(사장|대표|회장|임원)', text)] if m]   # not the company's own doing
+        who = f'전 {former[0]} ' if len(former) * 2 > len(named) else ''
+        return (f'{who}{crime} 의혹 압수수색', named) if len({outlet(row['host']) for row, _ in named}) >= MIN_OUTLETS else None
+    if label == '과징금':
+        money = _won([(row, _fine(text)) for row, text in hits])
+        return (f'과징금 {money}', hits) if money else None
+    thing = _object(hits, event)
+    if not thing:
+        return (f'{money} {label}', hits) if money and label in ('수주', '공급 계약') else None
+    phrase, hits = thing
+    if label == '인수 추진':
+        state = _state('인수', [*hits, *(pair for pair in against if phrase.split()[-1] in pair[1])])
+        return f'{phrase} 인수 {state}'.strip(), hits
+    if label in ('수주', '공급 계약'):
+        phrase = _with(phrase) if label == '공급 계약' and any(text.startswith(phrase + ',') for _, text in hits) else phrase
+        return ' '.join(filter(None, (phrase, _won(hits), label))), hits
+    if label == '양산·출하 시작':   # the first shipment is not mass production: say what most newsrooms say
+        everyone = {outlet(row['host']) for row, _ in hits}
+        making, sending = ({outlet(row['host']) for row, text in hits if word in text} for word in ('양산', '출하'))
+        label = '양산 시작' if len(making) * 2 > len(everyone) else '첫 출하' if len(sending) * 2 > len(everyone) else label
+    return f'{phrase} {label}', hits
 
 
 def _with(name):
@@ -578,9 +748,16 @@ def stocks_today(rows, limit=2 * MAX_STOCKS, official=None):
                 if not mate:
                     continue   # "cooperation" with nobody named says nothing
                 label = f'{_with(mate)} 협력'
-            money = Counter(m for _, text in hits for m in set(re.findall(r'(?:\d[\d,.]*조\s?)?\d[\d,.]*(?:조|억)', text)))
-            if label in ('수주', '공급 계약', '자사주 매입·소각') and money and money.most_common(1)[0][1] >= 2:
-                label = f'{money.most_common(1)[0][0]}원 {label}'
+            else:
+                event = next(pattern for known, _, pattern in EVENTS if known == label)
+                against = [pair for pair in found if pair not in hits and event.search(pair[1]) and re.search(r'무산|불발|결렬|철회|취소|좌초|부인|사실\s?없', pair[1])]
+                line = _event_line(label, event, hits, against)
+                if not line:
+                    continue   # "양산 시작" of nobody knows what says nothing
+                label, hits = line
+                count = len({outlet(row['host']) for row, _ in hits})
+            if len(name) + len(label) + 2 > 48:
+                continue   # check() would refuse the whole file
             out.append(((False, count), entry(name, market, f'{name}, {label}', tone, [row for row, _ in hits])))
     picked, used = [], []
     for _, item in sorted(out, key=lambda pair: (-pair[0][0], -pair[0][1], pair[1]['name'])):
