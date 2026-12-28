@@ -28,8 +28,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import market_news_big as big
 import market_news_price as price
 import market_news_us as us
+from polarmeter_last_close_policy import session_close_reference
 
 SCHEMA = 'polarmeter-market-news-v1'
 BASE = 'https://data.gdeltproject.org/gdeltv2/'
@@ -853,7 +855,9 @@ def session_of(market, snapshot, now):
     key, _, clock, _, _ = MARKETS[market]
     signal = (snapshot.get('signals') or {}).get(key) or {}
     as_of, pct = _parse(signal.get('dataAsOf')), signal.get('changePct')
-    if signal.get('status') != 'ok' or as_of is None or isinstance(pct, bool) or not isinstance(pct, (int, float)) or now - as_of > timedelta(days=5):
+    # After a long weekend the last close is marked stale; it is still the last session (the US card vanished on 2026-12-28).
+    kept = signal.get('status') == 'stale' and session_close_reference(key, signal, now) is not None
+    if not (signal.get('status') == 'ok' or kept) or as_of is None or isinstance(pct, bool) or not isinstance(pct, (int, float)) or now - as_of > timedelta(days=5):
         return None
     return (as_of + clock).date()   # an after-hours New York quote is past midnight in UTC
 
@@ -896,7 +900,7 @@ def us_stocks(session, now, cache, fetch):
     return None if files['missing'] * 4 > files['files'] else us.us_stocks(rows, close.isoformat())
 
 
-def build(snapshot, now, cache, fetch=_fetch, fetch_english=_fetch_english, prices=None):
+def build(snapshot, now, cache, fetch=_fetch, fetch_english=_fetch_english, prices=None, quotes=None):
     blocks = [market_block(market, snapshot, now, cache, fetch) for market in MARKETS]
     shown = [block for block in blocks if block]
     rows, files = collect(now - timedelta(hours=STOCK_HOURS), now, cache, fetch)
@@ -909,9 +913,15 @@ def build(snapshot, now, cache, fetch=_fetch, fetch_english=_fetch_english, pric
     if abroad is None:   # Korean titles stand in only when the English ones could not be read, not when those disagreed
         abroad = [item for item in korean if item['market'] == 'US']
     stocks = abroad[:MAX_STOCKS] + [item for item in korean if item['market'] == 'KR'][:MAX_STOCKS]
+    try:   # after the collecting above, the cache holds the last four days
+        event = big.big_block(cache, snapshot, now, outlet, OUTLETS, quotes or price.fetch_json)
+        big.check(event, _check_links)
+    except Exception as error:   # an extra card must never stop the rest
+        print(f'big news: {type(error).__name__}', file=sys.stderr)
+        event = None
     result = {'schema': SCHEMA, 'generatedAt': now.astimezone(UTC).isoformat().replace('+00:00', 'Z'),
               'source': {'name': 'The GDELT Project', 'url': 'https://www.gdeltproject.org/'},
-              'markets': shown, 'stocks': stocks, 'next': upcoming(snapshot, now)}
+              'markets': shown, 'stocks': stocks, 'next': upcoming(snapshot, now), 'big': event}
     check(result)
     return result
 
@@ -928,7 +938,7 @@ def _check_links(links):
 
 def check(result):
     """Refuse to publish anything outside the agreed shape: no headline, no body, https links to known outlets only."""
-    if set(result) != {'schema', 'generatedAt', 'source', 'markets', 'stocks', 'next'} or result['schema'] != SCHEMA or not result['markets']:
+    if set(result) != {'schema', 'generatedAt', 'source', 'markets', 'stocks', 'next', 'big'} or result['schema'] != SCHEMA or not result['markets']:
         raise ValueError('market news shape')
     if len({block['market'] for block in result['markets']}) != len(result['markets']):
         raise ValueError('market news twice')
@@ -947,6 +957,7 @@ def check(result):
                     or item['outlets'] < MIN_OUTLETS or not 1 <= len(item['links']) <= 3:
                 raise ValueError('market news cause')
             _check_links(item['links'])
+    big.check(result['big'], _check_links)
     markets = {name: market for name, market, _ in COMPANIES} | {name: 'US' for name, _ in us.US_COMPANIES}
     if any(sum(item['market'] == side for item in result['stocks']) > MAX_STOCKS for side in ('KR', 'US')) or len({item['name'] for item in result['stocks']}) != len(result['stocks']):
         raise ValueError('market news stocks')
@@ -976,6 +987,7 @@ def main():
     Path(args.output).write_text(json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False), 'utf-8')
     for block in result['markets']:
         print(block['market'], block['session'], block['changePct'], block['kind'], [item['label'] for item in block['causes']])
+    print('big', result['big'] and (result['big']['title'], result['big']['outlets']))
 
 
 if __name__ == '__main__':

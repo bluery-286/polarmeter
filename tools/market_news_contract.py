@@ -6,7 +6,8 @@ import json
 import tempfile
 import time
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import market_news as mn
 
@@ -65,6 +66,94 @@ def prices_contract(mn):
     assert lines({'현대차': {'2026-12-22': 8.55}}, rally) == ['현대차 8.6% 상승'] and lines({'현대차': {'2026-12-22': 2.9}}, rally) == [], 'without a reason only a large move'
 
 
+def big_contract(mn):
+    """The one big event: done, new, told by three newsrooms, in our own words."""
+    big, day = mn.big, datetime(2026, 12, 28, 9, 0, tzinfo=timezone.utc)
+    event = lambda title: (big.event_of(title) or (None,))[0]
+    for title, expected in {
+        '美, 쿠바 전격 공습...트럼프 "아바나항 군사시설·해군 조선소 파괴"': (('strike', '쿠바'), '미국'),
+        '이란, 美 쿠바 공습 강력 규탄…"유엔헌장 명백히 위반"': (('strike', '쿠바'), '미국'),
+        '트럼프 "미군, 쿠바 정밀 타격 개시… 드론·미사일 겨냥, 완전히 성공적"': (('strike', '쿠바'), '미국'),
+        '[긴급] 트럼프, SNS에 "쿠바 아바나 항 군사시설 정밀 타격"': (('strike', '쿠바'), '미국'),
+        '한 밤 중 레바논 베이루트 아파트 폭격한 이스라엘': (('strike', '레바논'), '이스라엘'),
+        '美, 쿠바 2차 공습…해군기지 파괴': (('strike_more', '쿠바'), '미국'),
+        '[속보]美재무 "미중 무역휴전 내년 7월 10일까지 6개월 연장"': (('trade_truce', '미국·중국'), None),
+        '美 쿠바 공습에 유가 급등': (('strike', '쿠바'), '미국'), '이스라엘, 이란 핵시설 공습': (('strike', '이란'), '이스라엘'), '트럼프 "이스라엘의 이란 공습, 알고 있었다"': (('strike', '이란'), '이스라엘'),
+        '이란, 이스라엘에 미사일 공격…텔아비브 폭발': (('strike', '이스라엘'), '이란'), '북한, 이란 공습한 미국 맹비난': (('strike', '이란'), '미국'), '트럼프, 쿠바 공습…"성공적"': (('strike', '쿠바'), '미국'),
+        '미국 신용등급 강등에 엔비디아 급락': (('downgrade', '미국'), None), '트럼프, 중국에 100% 관세 부과': (('tariff', '중국'), None),
+        '[속보] 李대통령, 비상계엄 선포': (('martial_law', '한국'), None),
+        '이스라엘·이란, 휴전 합의': (('truce', '이란·이스라엘'), None),
+        '美 하원도 반도체 수출통제법 만장일치 통과': (('chip_bill', '미국'), None),
+        '美 연준, 긴급 금리 인하 단행': (('rate_cut', '미국 연준'), None),
+        '트럼프, 한국산 자동차에 25% 관세 부과': (('tariff', '자동차'), None),
+        'S&P, 엔비디아 신용등급 강등': (('downgrade', '엔비디아'), None),
+        '코스피 급락에 서킷브레이커 발동': (('halt', '코스피'), None),
+    }.items():
+        assert big.event_of(title) == expected, (title, big.event_of(title))
+    # Not done, not now, not that, or not clear who did it to whom.
+    for title in ('트럼프, 쿠바 공습카드 만지작…지도부 암살작전도 검토', '트럼프 "쿠바 군사행동, 2주 안에 판단"…계속되는 공습 저울질', '네타냐후 "美 없이도 이란 공습 준비했다"',
+                  '이란공습 당장은 없어', '진주만 공습 85주년… 트럼프 "우리는 절대 잊지 않겠다"', '테슬라 제친 중국차…한국 프리미엄 시장까지 공습', '이란 공습에 사우디 유전 파괴',
+                  '유럽 정상들 러 침공 규탄한 날', '이스라엘이 공습', "비상계엄 2년 되는 날 김건희 징역 5년", '트럼프, 무연탄 수입에 100% 관세 부과…한국은 15%',
+                  '트럼프 "반도체 수출통제법 서명 안해…中과 관계 훼손"', '트럼프, 반도체 수출통제법 서명 거부', '트럼프, 대중 반도체 수출통제법 서명 방침', '트럼프·푸틴, 우크라 성탄절 휴전 합의',
+                  '쿠바 "美 공습 규탄"', '쿠바, 美 공습에 보복 공격', '사우디, 이란 미사일 공격에 피해', '이스라엘, 이란 드론 공격 요격', '일본, 북한 미사일 공격 규탄', '중국, 미국 공습 규탄',
+                  '이란 미사일 공격에 이스라엘 5명 사망', '미국, 쿠바 공습…백악관 부인', '미국, 이란 공습 중단 합의', '미국, 반도체 관세 부과…시행 여부 불투명', '엔비디아 신용등급 강등…가능성 제기',
+                  '트럼프, 중국에 100% 관세 부과…90일 유예', '트럼프, 자동차 관세 부과…시행 한 달 연기', '미국, 반도체 수출통제 발효…90일 유예', '미중 무역휴전 6개월 연장 합의…최종 서명 불발',
+                  '미국·EU, 관세 휴전 전격 합의', '미국·캐나다 무역전쟁 종료 합의', '중국, 미국산 자동차에 보복 관세 부과', 'EU, 미국산 자동차에 관세 부과', '페루, 비상계엄 선포', '특검, 비상계엄 선포 관련자 소환',
+                  '이란·이스라엘 휴전 합의 파기', '미중 무역휴전 연장 합의 무산', '애플 신용등급 하향설 일축', '韓 국가신용등급 하향 피했다', '코스피 서킷브레이커 발동 기준은', '트럼프, 멕시코산 철강 관세 인상 철폐',
+                  '미중 무역 휴전, G20서 연장 발표 불발', '젠슨 황 스캔들 후폭풍, 엔비디아 신용등급 강등 위기에 우려', '美, 중국산 반도체 관세 인상 검토'):
+        assert event(title) is None, (title, event(title))
+
+    def told(*items):   # (hours before `day`, newsroom, title)
+        return [{'host': HOSTS[who], 'url': f'https://{HOSTS[who]}/{index}', 'title': title, 'seen': (day - timedelta(hours=ago)).isoformat()}
+                for index, (ago, who, title) in enumerate(items)]
+    show = lambda rows, now=day: big.big_event(rows, now, mn.outlet, mn.OUTLETS)
+    cuba = '美, 쿠바 공습'
+    three = told((1, 0, cuba), (.75, 1, cuba), (.5, 2, cuba))
+    found = show(three)
+    assert found['title'] == '미국, 쿠바 공습' and found['outlets'] == 3 and found['since'] == '2026-12-28T08:00:00Z' and [link['outlet'] for link in found['links']] == ['이투데이', '뉴스핌', '이데일리'], found
+    assert show(three[:2]) is None and show(told((1, 0, cuba), (.9, 0, cuba), (.8, 0, cuba))) is None, 'one newsroom three times is one newsroom'
+    assert show(three, day + timedelta(hours=11)) and show(three, day + timedelta(hours=12)) is None, 'silence ends it'
+    steady = told((23, 0, cuba), (22, 1, cuba), (21, 2, cuba), (11, 3, cuba), (.5, 4, cuba))
+    assert show(steady) and show(steady, day + timedelta(hours=1)) is None, 'a day ends it'
+    assert show(told((60, 0, cuba), (59, 1, cuba)) + three) is None, 'told days ago: not new'
+    assert show(told((60, 3, cuba)) + three)['since'] == '2026-12-28T08:00:00Z', 'one stray title does not hide it'
+    assert show(told((11, 0, cuba), (6, 1, cuba), (.5, 2, cuba))) is None, 'three within six hours'
+    war = '러, 우크라 전역 공습'
+    assert show(told((1, 0, war), (.75, 1, war), (.5, 2, war))) is None, 'a war that goes on every day'
+    assert show(told((1, 0, '쿠바 공습에 24명 사망'), (.75, 1, '쿠바 공습에 24명 사망'), (.5, 2, '쿠바 공습에 24명 사망'))) is None, 'nobody says who did it'
+    more = '美, 쿠바 추가 공습'
+    assert show(told((20, 0, cuba), (19, 1, cuba), (18, 2, cuba), (9, 3, cuba), (1, 0, more), (.75, 1, more), (.5, 2, more)))['title'] == '미국, 쿠바 추가 공습'
+
+    stamp = lambda text: datetime.fromisoformat(text).timestamp()
+    chart = lambda price, seen: {'chart': {'result': [{'meta': {'regularMarketPrice': price, 'regularMarketTime': stamp(seen)},
+        'timestamp': [stamp('2026-12-24T17:00:00+00:00')], 'indicators': {'quote': [{'close': [7500.0]}]}}]}}
+    signals = {'vix': {'status': 'suspect', 'value': 17.13, 'changePct': 15.587, 'dataAsOf': '2026-12-28T08:30:00Z'},
+               'wti': {'status': 'ok', 'value': 81.0, 'changePct': -0.16, 'dataAsOf': '2026-12-28T06:00:00Z'}}
+    now = big.market_now(signals, day, lambda url: chart(7462.5, '2026-12-28T08:50:00+00:00'))
+    assert now == {'asOf': '2026-12-28T08:30:00Z', 'rows': [{'label': 'S&P500 선물', 'text': '−0.50%'}, {'label': '나스닥100 선물', 'text': '−0.50%'},
+                                                              {'label': '공포지수 VIX', 'text': '17.1 (+15.59%)'}]}, now
+    assert big.market_now({}, day, lambda url: chart(7462.5, '2026-12-25T08:50:00+00:00')) is None and big.market_now({}, day, lambda url: {}) is None, 'old or unreadable quotes leave no numbers'
+    links = lambda block: mn._check_links(block)
+    block = {**found, 'market': now}
+    big.check(block, links), big.check(None, links), big.check({**block, 'market': None}, links)
+    for bad in ({'title': '美, 쿠바 공습…트럼프 "성공"'}, {'kind': 'rumour'}, {'outlets': 2}, {'links': []}, {'links': [{'outlet': '이투데이', 'url': 'https://evil.example/1'}]},
+                {'market': {'asOf': now['asOf'], 'rows': [{'label': 'S&P500 선물', 'text': '폭락'}]}}, {'extra': 1}):
+        try:
+            big.check({**block, **bad}, links)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    with tempfile.TemporaryDirectory() as cache:   # from the saved files, with a broken one among them
+        for index, row in enumerate(three):
+            (Path(cache) / f'20261228080{index}.json').write_text(json.dumps([row]), 'utf-8')
+        (Path(cache) / '202612280815.json').write_text('{', 'utf-8')
+        assert big.big_block(cache, {'signals': signals}, day, mn.outlet, mn.OUTLETS, lambda url: {})['title'] == '미국, 쿠바 공습'
+
+    kept = {'sp500': {'status': 'stale', 'value': 740.23, 'changePct': .79, 'dataAsOf': '2026-12-24T21:59:55Z'}}
+    assert str(mn.session_of('US', {'signals': kept}, day)) == '2026-12-24', 'the last close before a long weekend is still the last session'
+    assert mn.session_of('US', {'signals': {'sp500': {**kept['sp500'], 'dataAsOf': '2026-12-23T21:00:00Z'}}}, day) is None, 'an older one is not'
+
+
 def snapshot(pct=-2.21):
     def signal(value, change):
         return {'status': 'ok', 'value': value, 'changePct': change, 'dataAsOf': '2026-12-22T06:30:00Z'}
@@ -81,6 +170,7 @@ def refused(result):
 
 
 def main():
+    big_contract(mn)
     prices_contract(mn)
     mn.price.official_moves = lambda names: {}   # no test below reads the network
     day = rows('코스피, 美 반도체 수출규제에 2% 하락', '美 반도체 수출통제 우려에…코스피 하락 마감', '반도체 수출 통제 쇼크, 코스피 급락')
