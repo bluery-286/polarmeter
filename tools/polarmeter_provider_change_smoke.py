@@ -122,6 +122,58 @@ def check_weekend_placeholder_bar() -> None:
     assert result[4] == 'previous_session_bar_missing'
 
 
+def check_holiday_placeholder_bar() -> None:
+    # 2026-12-28 live: ^VIX carried an empty bar for Friday 12-25 (US holiday); the change is from 12-24.
+    def change(zone_name: str, days: tuple, closes: list, price: float) -> tuple:
+        zone = ZoneInfo(zone_name)
+        stamps = [int(datetime.fromisoformat(f'{day}T08:00:00').replace(tzinfo=zone).timestamp()) for day in days]
+        return yahoo_chart_change_fields({'regularMarketPrice': price, 'regularMarketTime': stamps[-1] + 3600,
+                                          'exchangeTimezoneName': zone_name}, closes,
+                                         prefer_daily_series_previous=True, timestamps=stamps)
+
+    days = ('2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28')
+    result = change('America/Chicago', days, [15.68, 14.82, None, 17.15], 17.15)
+    assert result[3] == 14.82 and abs(result[2] - 15.7220) < 0.001 and result[4] == 'daily_series_previous_close', result
+    assert change('Asia/Seoul', days, [5223.44, 5246.43, None, 5139.09], 5139.09)[3] == 5246.43
+    # A holiday bar that does carry a close is used, and an empty trading day is still a gap.
+    assert change('America/Chicago', days, [15.68, 14.82, 14.9, 17.15], 17.15)[3] == 14.9
+    assert change('America/Chicago', days, [15.68, None, None, 17.15], 17.15)[4] == 'previous_session_bar_missing'
+    # A day that is a holiday elsewhere is a trading day here (Seoul was closed on 2026-10-09, New York was open).
+    october = ('2026-10-07', '2026-10-08', '2026-10-09', '2026-10-12')
+    assert change('America/New_York', october, [1.0, 2.0, None, 3.0], 3.0)[4] == 'previous_session_bar_missing'
+    assert change('Asia/Seoul', october, [1.0, 2.0, None, 3.0], 3.0)[3] == 2.0
+
+
+def check_same_close_keeps_chart() -> None:
+    from unittest.mock import patch
+    import polarmeter_cache_snapshot as snap
+    now = datetime(2026, 12, 28, 8, 0, tzinfo=timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now if tz else now.replace(tzinfo=None)
+
+    def candidate(value: float, as_of: str, points: int, quality: int = 1) -> dict:
+        history = {'status': 'ok' if points else 'unavailable', 'points': [{}] * points}
+        return {'signal': {'key': 'sp500', 'value': value, 'changePct': 0.79, 'dataAsOf': as_of, 'status': 'stale', 'history': history},
+                'quality': 'stale', 'qualityRank': quality, 'freshnessRank': 2,
+                'ageHours': (now - datetime.fromisoformat(as_of.replace('Z', '+00:00'))).total_seconds() / 3600}
+
+    late = candidate(740.23, '2026-12-24T21:59:55Z', 0)
+    chart = candidate(740.23, '2026-12-24T18:00:00Z', 251)
+    with patch.object(snap, 'datetime', Clock):
+        assert snap.same_close_with_chart('sp500', late, [late, chart]) is chart
+        for other in (candidate(740.24, '2026-12-24T18:00:00Z', 251),     # another price, by a cent
+                      candidate(740.23, '2026-12-23T21:00:00Z', 251),     # another session
+                      candidate(740.23, '2026-12-24T18:00:00Z', 0),       # no chart either
+                      candidate(740.23, '2026-12-24T18:00:00Z', 251, 0)):  # lower quality
+            assert snap.same_close_with_chart('sp500', late, [late, other]) is late, other
+        assert snap.same_close_with_chart('sp500', chart, [late, chart]) is chart
+        live = candidate(740.23, '2026-12-28T07:59:00Z', 0)   # a quote after that session is never swapped for its close
+        assert snap.same_close_with_chart('sp500', live, [live, chart]) is live
+
+
 def check_vix_stress_preservation() -> None:
     now = datetime.now(timezone.utc)
     observed_at = now.isoformat().replace('+00:00', 'Z')
@@ -259,6 +311,8 @@ def main() -> int:
     check_consistent_quote_change_basis()
     check_missing_previous_session_bar()
     check_weekend_placeholder_bar()
+    check_holiday_placeholder_bar()
+    check_same_close_keeps_chart()
     check_daily_close_reference()
     check_session_close_reference()
     check_vix_stress_preservation()
