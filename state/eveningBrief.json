@@ -1,6 +1,10 @@
 {
  "current": {
-  "actual": null,
+  "actual": {
+   "afterOpenPct": 0.32,
+   "closePct": -0.16,
+   "source": "yahoo_gspc"
+  },
   "call": "down",
   "copy": {
    "caveat": {
@@ -15,6 +19,10 @@
    "kospi": {
     "en": "Overnight chips and Korea ETF moves feed tomorrow's 8:05 morning forecast.",
     "ko": "밤사이 반도체와 한국 관련 ETF 흐름은 내일 아침 8:05 꽁치 예보에 이어서 반영돼요."
+   },
+   "result": {
+    "en": "S&P 500 closed −0.16% · flat close",
+    "ko": "S&P 500 −0.16% 마감 · 보합 마감"
    },
    "start": {
     "en": "S&P futures −0.54% · Nasdaq futures −1.28% (21:17 KST, vs previous close)",
@@ -31,10 +39,10 @@
   },
   "issuedAt": "2026-12-28T12:17:52Z",
   "origin": "live",
-  "outcome": null,
+  "outcome": "flat",
   "prevSession": "2026-12-24",
   "restReason": null,
-  "state": "issued",
+  "state": "scored",
   "stats": {
    "afterOpenSameShare": 0.555,
    "band": "0.5-0.8",
@@ -50,7 +58,7 @@
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-28T12:17:52Z",
+ "generatedAt": "2026-12-28T21:17:04Z",
  "ledger": [
   {
    "actual": {
@@ -1274,7 +1282,11 @@
    "targetSession": "2026-12-24"
   },
   {
-   "actual": null,
+   "actual": {
+    "afterOpenPct": 0.32,
+    "closePct": -0.16,
+    "source": "yahoo_gspc"
+   },
    "call": "down",
    "inputs": {
     "esPct": -0.54,
@@ -1282,10 +1294,10 @@
    },
    "issuedAt": "2026-12-28T12:17:52Z",
    "origin": "live",
-   "outcome": null,
+   "outcome": "flat",
    "prevSession": "2026-12-24",
    "restReason": null,
-   "state": "issued",
+   "state": "scored",
    "stats": {
     "afterOpenSameShare": 0.555,
     "band": "0.5-0.8",
@@ -1300,7 +1312,7 @@
  ],
  "modelVersion": "us-start-hold-v1",
  "nextIssueAt": "2026-12-29T12:00:00Z",
- "phase": "evening",
+ "phase": "scored",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
@@ -1310,17 +1322,17 @@
    "held": 0
   },
   "liveTotal": {
-   "calls": 16,
-   "flat": 1,
+   "calls": 17,
+   "flat": 2,
    "flipped": 2,
    "held": 13
   },
   "recent": {
    "calls": 20,
-   "flat": 1,
+   "flat": 2,
    "flipped": 3,
-   "held": 16,
-   "liveCalls": 16
+   "held": 15,
+   "liveCalls": 17
   }
  },
  "status": "ok"
