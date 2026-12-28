@@ -36,11 +36,15 @@ def at(text: str) -> datetime:
 
 def current_row(call: str = 'down', *, target: str = '2026-11-06', state: str = 'issued', open_pct: float | None = None,
                 spy: float = -4.41, soxx: float = -12.15, excess: float = -8.18, actual_open: float | None = None,
-                actual_close: float | None = None, hit: bool | None = None, origin: str = 'live', paused: bool = False) -> dict:
-    """A `morningForecast.current` with the real copy builder's text (the push layer reads `copy`, `actual`, `result`)."""
+                actual_close: float | None = None, hit: bool | None = None, origin: str = 'live', paused: bool = False,
+                us_sessions: tuple[str, ...] = ('2026-11-04', '2026-11-05')) -> dict:
+    """A `morningForecast.current` with the real copy builder's text (the push layer reads `copy`, `actual`, `result`).
+
+    Two US sessions by default: the night record (형 2026-12-28) counts single sessions only, so these rows keep the body
+    without it. `check_night_record` covers the rows with one session."""
     size = open_pct if open_pct is not None else {'down': -3.22, 'up': 3.22, 'none': 0.1}[call]
     strength = 'weak' if call == 'none' else 'strong' if abs(size) >= 1.0 else 'moderate'
-    row = {'targetSession': target, 'basisKrSession': '2026-11-05', 'usSessions': ['2026-11-05'], 'origin': origin,
+    row = {'targetSession': target, 'basisKrSession': '2026-11-05', 'usSessions': list(us_sessions), 'origin': origin,
            'state': state, 'issuedAt': f'{(date.fromisoformat(target) - timedelta(days=1)).isoformat()}T21:45:00Z',   # the evening before, KST morning 'noForecastReason': None,
            'inputs': {'spyPct': spy, 'soxxPct': soxx, 'ewyPct': -13.46, 'kospiPrevPct': -5.28, 'ewyExcessPct': excess},
            'predicted': {'openPct': size, 'closePct': size * 0.9, 'openBand': [size - 1, size + 1], 'strength': strength,
@@ -276,6 +280,55 @@ def check_copy_examples() -> None:
     assert item['body']['ko'] == '예보는 상승 출발, 실제 시가 −0.6%. 최근 맞힘 9번 · 빗나감 3번', item['body']['ko']
 
 
+def check_night_record() -> None:
+    """형 2026-12-28 "한 줄 붙이기": what KOSPI's close did after nights like this one, on a day with one US session."""
+    def body(call: str, spy: float, **kw) -> dict:
+        row = current_row(call, spy=spy, soxx=-0.3, us_sessions=kw.pop('us_sessions', ('2026-11-05',)), **kw)
+        return only(build(snapshot(row), f"{row['targetSession']}T06:00:00", f'night {call} {spy}'))['body']
+    # no-call day, the three kinds of night
+    assert body('none', 0.79) == {'ko': '오늘은 방향을 내지 않아요. 밤사이 S&P500 +0.8%. 이런 밤 뒤 코스피 종가는 반반이었어요',
+                                  'en': 'No call today. Overnight S&P 500 +0.8%. After such nights KOSPI closed up about half the time'}
+    assert body('none', 1.23)['ko'].endswith('밤사이 S&P500 +1.2%. 이런 밤 뒤 코스피 종가는 10번 중 8번 올랐어요')
+    assert body('none', -1.31)['ko'].endswith('밤사이 S&P500 −1.3%. 이런 밤 뒤 코스피 종가는 10번 중 7번 내렸어요')
+    # the edges are the ones the days were counted with
+    assert ['반반' in body('none', spy)['ko'] for spy in (0.99, 1.0, -0.99, -1.0)] == [True, False, True, False]
+    # the printed number never crosses the edge its record belongs to
+    assert 'S&P500 +0.99%' in body('none', 0.99)['ko'] and 'S&P500 −0.97%' in body('none', -0.97)['ko'] and '+1.0%' in body('none', 1.0)['ko']
+    for cents in range(-150, 151):
+        text = body('none', cents / 100)['ko']
+        assert not ('반반' in text and '1.0%' in text), text
+    # call day: the open call first, then the record of the close
+    assert body('down', -1.31, open_pct=-0.6)['ko'] == ('내려서 시작할 가능성이 높아요. 코스피 시가 −0.5% 안팎. '
+                                                      '밤사이 S&P500 −1.3%. 이런 밤 뒤 종가는 10번 중 7번 내렸어요')
+    assert '반반' in body('up', 0.4)['ko'] and '8번 올랐어요' in body('up', 1.4)['ko']
+    # against the call, more than one US session, no number, an unbelievable number: the body without the record
+    plain = [body('down', 1.4), body('up', -1.4), body('none', 1.4, us_sessions=('2026-11-04', '2026-11-05')),
+             body('none', 1.4, us_sessions=()), body('none', 8.5)]
+    assert not any('이런 밤' in b['ko'] or 'such nights' in b['en'] for b in plain), plain
+    assert '최근 맞힘 13번' in plain[0]['ko'] and plain[2]['ko'].endswith('밤사이 S&P500 +1.4%, 미국 반도체 −0.3%'), plain
+    blank = current_row('none', us_sessions=('2026-11-05',))
+    blank['inputs'] = None
+    assert po.night_record(blank) is None
+    # made on Saturday, read on Monday: "지난 미국장", and the Saturday note stays; the futures body is left as it was
+    monday = current_row('down', spy=-1.31, open_pct=-0.6, target='2026-11-09', us_sessions=('2026-11-06',))
+    monday['issuedAt'] = '2026-11-06T22:00:00Z'
+    text = only(build(snapshot(monday), '2026-11-07T07:00:00', 'night, for monday'))['body']
+    note = mf.issued_note_copy(monday)
+    assert '지난 미국장 S&P500 −1.3%' in text['ko'] and '밤사이' not in text['ko'] and note['shortKo'] in text['ko'], text
+    assert 'Last session S&P 500 −1.3%' in text['en'] and note['shortEn'] in text['en'], text
+    assert '이런 밤' not in po.morning_copy(monday, scorecard(), po.FUTURES_CLAUSES['against'])[1]['ko']
+    # every size of call against every kind of night fits its limit (item_problems checks the length)
+    for call, sizes in (('down', (-0.35, -0.6, -1.5, -3.22, -10.4)), ('up', (0.35, 0.8, 1.5, 3.22, 10.4))):
+        for size in sizes:
+            for spy in (-7.94, -1.2, 0.0, 1.2, 7.94):
+                against = (spy >= 1) != (call == 'up') and abs(spy) >= 1
+                for day, issued in (('2026-11-06', None), ('2026-11-09', '2026-11-06T22:00:00Z')):   # a weekday, a Saturday-made Monday
+                    row = current_row(call, spy=spy, open_pct=size, target=day, us_sessions=('2026-11-05',))
+                    row['issuedAt'] = issued or row['issuedAt']
+                    text = only(build(snapshot(row), f'{day}T06:00:00', f'night {call} {size} {spy} {day}'))['body']
+                    assert ('이런 밤' in text['ko']) is ('such nights' in text['en']) is (not against), (text, day)
+
+
 def check_copy_variants() -> None:
     # a moderate call: the first sentence is the card title after its comma, word for word ("가능성이 높아요" included)
     down = only(build(snapshot(current_row('down', open_pct=-0.6)), '2026-11-06T06:00:00', 'moderate down'))
@@ -382,7 +435,8 @@ def check_copy_rules_all() -> None:
     for label, item in ALL_ITEMS:
         problems = po.item_problems(item)
         assert not problems, (label, problems)
-        assert len(item['title']['ko']) <= po.LIMIT_TITLE_KO == 20 and len(item['body']['ko']) <= po.LIMIT_BODY_KO == 60, (label, item)
+        assert len(item['title']['ko']) <= po.LIMIT_TITLE_KO == 20 and len(item['body']['ko']) <= (105 if item['kind'] == 'kr_forecast' else 60), (label, item)
+        assert len(item['body']['en']) <= (180 if item['kind'] == 'kr_forecast' else 100), (label, item)
         assert '!' not in item['body']['ko'] + item['body']['en'], label
     # the real builder's copy for every strength and direction, through the real copy words
     for call, size in (('down', -3.22), ('down', -0.6), ('up', 0.8), ('up', 3.22)):
@@ -405,7 +459,7 @@ def check_copy_rules_negative() -> None:
         with_text('body', 'ko', '크게 밀려서 시작할 것으로 보여요. 삼성전자 −3% 안팎'),                              # a stock name
         with_text('body', 'ko', '크게 밀려서 시작할 가능성도 있어요. −3%'),                              # banned 가능성
         with_text('body', 'ko', '크게 밀려서 시작할 것으로 보여요! 코스피 시가 −3% 안팎'),                            # exclamation
-        with_text('body', 'ko', '크게 밀려서 시작할 것으로 보여요. 코스피 시가가 크게 밀려서 시작한다고 봅니다 숫자 1' + '가' * 40),   # too long
+        with_text('body', 'ko', '크게 밀려서 시작할 것으로 보여요. 코스피 시가가 크게 밀려서 시작한다고 봅니다 숫자 1' + '가' * 60),   # too long
         with_text('body', 'ko', '크게 밀려서 시작할 것으로 보여요. 코스피 시가는 하락합니다'),                         # no number, 합쇼체
         with_text('body', 'ko', '밀려서 시작합니다. 코스피 시가 −3% 안팎입니다.'),                        # 합쇼체
         with_text('body', 'ko', '코스피 시가 −3% 안팎 · 최근 맞힘 13번 · 빗나감 1번'),                          # lead is not a 해요체 sentence with a direction
@@ -618,6 +672,7 @@ def main() -> None:
     check_one_id_per_day()
     check_cap()
     check_copy_examples()
+    check_night_record()
     check_copy_variants()
     check_record_piece()
     check_lead_is_the_card_title()
