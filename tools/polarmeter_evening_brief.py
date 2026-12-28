@@ -577,6 +577,10 @@ def compute_block(previous_public: Mapping[str, Any] | None, data: Mapping[str, 
     index = data.get('index') or {}
     if not rows and not (have_futures and index):
         raise BriefUnavailable('market_data_unavailable')
+    key = target.isoformat()
+    # An evening that rested only because the price was missing is tried again on every run until the US open.
+    if (rows.get(key) or {}).get('restReason') == 'data_unavailable' and now < open_at(target):
+        del rows[key]
     frozen_before = {k: frozen_view(r) for k, r in rows.items() if r['state'] != 'pending'}
 
     if not rows:  # first deployment: the last 20 sessions from the hourly history, marked as backfill

@@ -497,6 +497,72 @@ def load_previous(previous_public: Mapping[str, Any] | None) -> tuple[dict[str, 
     return rows, carried, block
 
 
+# ---------------------------------------------------------------- closes we saw ourselves
+
+SEEN_CLOSE_SESSIONS = 6
+SEEN_CLOSE_TOLERANCE = 0.0005
+
+
+def us_day_before(day: date) -> date:
+    day -= timedelta(days=1)
+    while cal.us_market_closed_reason(datetime.combine(day, time(12), NY)) is not None:
+        day -= timedelta(days=1)
+    return day
+
+
+def load_seen_closes(previous_public: Mapping[str, Any] | None) -> dict[str, dict[str, float]]:
+    """`usCloses` of the previous public block: {symbol: {US day: close}}. Anything malformed is dropped."""
+    block = (previous_public or {}).get('morningForecast')
+    raw = block.get('usCloses') if isinstance(block, Mapping) else None
+    out: dict[str, dict[str, float]] = {symbol: {} for _, symbol in US_INPUT_SYMBOLS}
+    if not isinstance(raw, Mapping):
+        return out
+    for symbol, kept in out.items():
+        for day, close in (raw.get(symbol) or {}).items() if isinstance(raw.get(symbol), Mapping) else ():
+            try:
+                date.fromisoformat(day)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(close, (int, float)) and not isinstance(close, bool) and 0 < close < float('inf'):
+                kept[day] = float(close)
+    return out
+
+
+def remember_closes(seen: Mapping[str, Mapping[str, float]], us_series: Mapping[str, v3.Series],
+                    now: datetime) -> dict[str, dict[str, float]]:
+    """Add the last completed US session's close. An older day is never rewritten: Yahoo adjusts old bars for dividends."""
+    out = {symbol: dict(days) for symbol, days in seen.items()}
+    completed = cal.last_completed_session_date(now, 'US')
+    if completed is not None and now >= us_session_ready_at(completed.isoformat()):
+        day = completed.isoformat()
+        for _, symbol in US_INPUT_SYMBOLS:
+            series = us_series.get(symbol)
+            if series is not None and series.dates and series.dates[-1] == day and series.closes[-1]:
+                out.setdefault(symbol, {})[day] = round(series.closes[-1], 4)
+    return {symbol: {day: days[day] for day in sorted(days)[-SEEN_CLOSE_SESSIONS:]} for symbol, days in out.items()}
+
+
+def fill_missing_closes(us_series: Mapping[str, v3.Series], seen: Mapping[str, Mapping[str, float]]) -> dict[str, v3.Series]:
+    """Put back a close Yahoo has lost (2026-12-24: the 12-22 bar was empty, so no forecast went out that morning).
+
+    Only with a close this service read itself on that session, and only when the session before it still reads the same
+    in the series: after a dividend the older bars are adjusted, and a raw close would then look like a price move.
+    """
+    out = dict(us_series)
+    for symbol, series in us_series.items():
+        points = dict(zip(series.dates, series.closes))
+        known = seen.get(symbol) or {}
+        for day in sorted(known):
+            if points.get(day) or not series.dates or not series.dates[0] < day < series.dates[-1]:
+                continue
+            before = us_day_before(date.fromisoformat(day)).isoformat()
+            ours, theirs = known.get(before), points.get(before)
+            if ours and theirs and abs(theirs / ours - 1) <= SEEN_CLOSE_TOLERANCE:
+                points[day] = known[day]
+        out[symbol] = v3.Series(points.items())
+    return out
+
+
 # ---------------------------------------------------------------- issue decision
 
 def issue_decision(target: date, now: datetime, us_series: Mapping[str, v3.Series], kospi: v3.Series,
@@ -520,6 +586,8 @@ def issue_decision(target: date, now: datetime, us_series: Mapping[str, v3.Serie
     fi = forecast_inputs(t, p, us_series, kospi)                        # condition 4
     if fi['inputs'] is None:
         return {'action': 'wait', 'basis': p, 'detail': fi['reason']}
+    if fi['usSessions'] != sessions or fi['usBaseSession'] != us_day_before(date.fromisoformat(sessions[0])).isoformat():
+        return {'action': 'wait', 'basis': p, 'detail': 'us_session_missing'}  # a day is absent: the change would span two sessions
     if input_is_suspect(fi['inputs']):
         return {'action': 'no_forecast', 'reason': 'inputs_suspect', 'basis': p, 'sessions': sessions}
     return {'action': 'issue', 'basis': p, 'fi': fi}
@@ -1123,7 +1191,10 @@ def compute_block(previous_public: Mapping[str, Any] | None, series: Mapping[str
     t_next = target.isoformat()
     rows, carried, _ = load_previous(previous_public)
     us_series = {symbol: series[symbol] for _, symbol in US_INPUT_SYMBOLS if series.get(symbol) is not None}
+    seen = remember_closes(load_seen_closes(previous_public), us_series, now)
+    us_series = fill_missing_closes(us_series, seen)
     kospi = kospi_series_from(prices, series)
+    wait_reason = None
     have_us = len(us_series) == len(US_INPUT_SYMBOLS)
     if not prices and not have_us:
         raise ForecastUnavailable('market_data_unavailable')  # nothing to compute or score with: keep the old block as is
@@ -1156,6 +1227,8 @@ def compute_block(previous_public: Mapping[str, Any] | None, series: Mapping[str
             rows[t_next] = make_no_forecast(row, decision['reason'], decision['sessions'])
         elif decision['action'] == 'issue':
             rows[t_next] = make_issued(row, decision['fi'], model, iso_utc(now), paused=is_paused(rows))
+        else:
+            wait_reason = decision.get('detail')  # published, so a morning without a forecast can be explained later
 
     for row in rows.values():
         if row['state'] in ('issued', 'open_scored'):
@@ -1194,6 +1267,8 @@ def compute_block(previous_public: Mapping[str, Any] | None, series: Mapping[str
         'ledger': [ordered_row(public_row(rows[key])) for key in sorted(rows)],
         'scorecard': scorecard,
         'nextIssueAt': next_issue_at(rows, target),
+        'waitReason': wait_reason,
+        'usCloses': seen,
         'disclaimer': DISCLAIMER,
     }
 
