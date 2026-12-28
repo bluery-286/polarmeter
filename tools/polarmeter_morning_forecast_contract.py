@@ -850,7 +850,7 @@ def check_case11_copy() -> None:
 def check_public_shape() -> None:
     block = run('2026-11-06T16:00:00', run('2026-11-06T06:45:00'))
     assert list(block) == ['schemaVersion', 'modelVersion', 'generatedAt', 'status', 'phase', 'current', 'ledger', 'scorecard',
-                           'nextIssueAt', 'disclaimer'], list(block)
+                           'nextIssueAt', 'waitReason', 'usCloses', 'disclaimer'], list(block)
     assert all('copy' not in r and 'inputs' not in r for r in block['ledger'])
     assert 'copy' in block['current'] and 'inputs' in block['current']
     assert block['disclaimer']['ko'] == '과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다.'
@@ -954,6 +954,57 @@ def check_data_outage_rules() -> None:
     assert out['morningForecast']['ledger'] == previous['ledger']
 
 
+def check_lost_us_bar() -> None:
+    """2026-12-24: Yahoo's 12-22 bars were empty the next night and no forecast went out. Our own closes fill the hole."""
+    days = ['2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23']
+    closes = {'SPY': [727.39, 731.48, 728.70, 734.44], 'SOXX': [148.74, 147.52, 140.61, 143.13], 'EWY': [125.38, 127.41, 124.61, 127.34]}
+    kospi = {'2026-12-21': 5290.34, '2026-12-22': 5173.41, '2026-12-23': 5223.44}
+    prices = {day: {'open': close, 'close': close, 'source': 'naver_index_price'} for day, close in kospi.items()}
+
+    def series(count: int, lost: str | None = None, absent: bool = False, factor: float = 1.0) -> dict:
+        out = {}
+        for symbol, values in closes.items():
+            points = {day: value * (factor if day != days[count - 1] else 1.0) for day, value in zip(days[:count], values)}
+            if lost:
+                points[lost] = None
+                if absent:
+                    del points[lost]
+            out[symbol] = v3.Series(points.items())
+        return out
+
+    seen: dict = {}
+    for count, now in ((2, '2026-12-22T07:17:00'), (3, '2026-12-23T07:17:00')):
+        seen = mf.remember_closes(seen, series(count), at(now))
+    assert seen['EWY'] == {'2026-12-21': 127.41, '2026-12-22': 124.61}, seen
+    now, target = at('2026-12-24T07:17:00'), date(2026, 12, 24)
+
+    def decide(us_series: dict, known: dict) -> dict:
+        return mf.issue_decision(target, now, mf.fill_missing_closes(us_series, known), mf.kospi_series_from(prices, {}), FULL_MODEL)
+
+    whole = decide(series(4), {})
+    assert whole['action'] == 'issue', whole
+    for absent in (False, True):
+        broken = series(4, '2026-12-22', absent)
+        assert decide(broken, {})['action'] == 'wait', 'without our own close it waits, and never spans two sessions'
+        filled = decide(broken, seen)
+        assert filled['action'] == 'issue' and filled['fi']['inputs'] == whole['fi']['inputs'], filled
+        for symbol in closes:   # only one of the three has the hole
+            one = {**series(4), symbol: broken[symbol]}
+            assert decide(one, {})['action'] == 'wait', (symbol, absent)
+            assert decide(one, seen)['fi']['inputs'] == whole['fi']['inputs'], (symbol, absent)
+    # A dividend since then: Yahoo's older bars are adjusted, so a raw close must not be mixed in.
+    assert decide(series(4, '2026-12-22', factor=0.996), seen)['action'] == 'wait'
+    # A close Yahoo still has is never replaced, and a day it re-prices later is not learned again.
+    wrong = {symbol: {**known, '2026-12-22': 1.0} for symbol, known in seen.items()}
+    assert decide(series(4), wrong)['fi']['inputs'] == whole['fi']['inputs']
+    assert mf.remember_closes(seen, series(4, factor=0.9), now)['SPY']['2026-12-22'] == 728.70
+    # During the US session the unfinished day is not remembered; malformed stored values are dropped.
+    assert '2026-12-23' not in mf.remember_closes(seen, series(4), at('2026-12-24T03:00:00'))['SPY']
+    bad = {'morningForecast': {'usCloses': {'SPY': {'x': 1, '2026-12-22': '7', '2026-12-21': True, '2026-12-18': 5.0}, 'EWY': []}}}
+    assert mf.load_seen_closes(bad) == {'SPY': {'2026-12-18': 5.0}, 'SOXX': {}, 'EWY': {}}
+    assert mf.load_seen_closes(None) == {'SPY': {}, 'SOXX': {}, 'EWY': {}}
+
+
 def main() -> None:
     check_20261106()
     check_weekday()
@@ -980,6 +1031,7 @@ def main() -> None:
     check_public_shape()
     check_readers_and_entry_point()
     check_data_outage_rules()
+    check_lost_us_bar()
     print('PASS morning forecast: inputs (1-A) + freeze, window, scoring, scorecard, ledger, pause, failure, copy rules and public shape (1-B)')
 
 

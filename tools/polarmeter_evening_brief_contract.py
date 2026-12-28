@@ -150,6 +150,25 @@ def check_rest_and_missed() -> None:
     assert rows['current']['restReason'] == 'data_unavailable'
 
 
+def check_missing_price_is_tried_again() -> None:
+    """2026-12-24: Yahoo had no futures bars before the open. Such a rest is not final until the US open."""
+    data, target = sample_data()
+    first = eb.compute_block(None, data, datetime.combine(target, time(20, 0), KST), MODEL, [])
+    gap = {'futures': {'esPct': [b for b in data['futures']['esPct'] if b[0] < eb.issue_from(target).timestamp() - 8 * 3600],
+                       'nqPct': []}, 'index': data['index']}
+    rested = eb.compute_block({'eveningBrief': first}, gap, datetime.combine(target, time(21, 15), KST), MODEL, [])
+    assert rested['current']['restReason'] == 'data_unavailable', rested['current']
+    again = eb.compute_block({'eveningBrief': rested}, gap, datetime.combine(target, time(21, 45), KST), MODEL, [])
+    assert again['current']['restReason'] == 'data_unavailable' and len(again['ledger']) == len(rested['ledger'])
+    back = eb.compute_block({'eveningBrief': again}, data, datetime.combine(target, time(22, 15), KST), MODEL, [])
+    assert back['current']['state'] == 'issued' and back['current']['restReason'] is None, back['current']
+    # Once issued it is frozen, and after the open a rest stays a rest.
+    kept = eb.compute_block({'eveningBrief': back}, gap, datetime.combine(target, time(22, 45), KST), MODEL, [])
+    assert eb.frozen_view(kept['current']) == eb.frozen_view(back['current'])
+    late = eb.compute_block({'eveningBrief': again}, data, eb.open_at(target) + timedelta(minutes=5), MODEL, [])
+    assert late['current']['restReason'] == 'data_unavailable', late['current']
+
+
 def check_us_holiday_notice() -> None:
     """2026-11-26 Thanksgiving: a notice card from 21:00 KST to 16:00 KST the next day, never stored in the ledger."""
     data, _ = sample_data()
@@ -222,6 +241,7 @@ def main() -> int:
     check_issue_freeze_and_score()
     check_outcomes()
     check_rest_and_missed()
+    check_missing_price_is_tried_again()
     check_us_holiday_notice()
     check_unavailable_keeps_ledger()
     check_model()
