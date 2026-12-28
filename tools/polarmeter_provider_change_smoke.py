@@ -171,7 +171,8 @@ def check_vix_stress_preservation() -> None:
         assert selected['status'] not in {'ok', 'suspect', 'stale'}
         assert selected['dataAsOf'] is None
         assert audit_errors(selected)
-    stale_at = (now - timedelta(hours=96)).isoformat().replace('+00:00', 'Z')
+    # Ten days: after a Friday holiday, 96 hours ago is still the last US session, which the audit accepts.
+    stale_at = (now - timedelta(days=10)).isoformat().replace('+00:00', 'Z')
     old = select(asOf=stale_at)
     assert old['status'] == 'stale' and old['dataAsOf'] == stale_at
     assert any('too old' in error for error in audit_errors(old))
