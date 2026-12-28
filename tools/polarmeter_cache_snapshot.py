@@ -1211,6 +1211,37 @@ def current_quote_matches_retained_close(key: str, candidate: dict[str, Any], re
             and abs((current_at - retained_at).total_seconds()) <= 60)
 
 
+SAME_CLOSE_TOLERANCE = 0.005   # the same price to the cent: a corrected later close still wins
+
+
+def same_close_with_chart(key: str, best: dict[str, Any], candidates: list[dict[str, Any]]) -> dict[str, Any]:
+    """Of two readings of one completed session's close, take the one that also carries the daily chart.
+
+    2026-12-28: after the early close of 12-24 one provider stamped the same SPY close four hours later and won on
+    recency, and the S&P 500 chart went missing. The app draws a chart only from the current value's own source.
+    """
+    def drawable(candidate: dict[str, Any]) -> bool:
+        history = candidate['signal'].get('history') or {}
+        return history.get('status') == 'ok' and len(history.get('points') or []) >= 2
+
+    if drawable(best):
+        return best
+    now = datetime.now(timezone.utc)
+    session = session_close_reference(key, best['signal'], now)
+    price = as_float(best['signal'].get('value'))
+    if not session or not price:
+        return best
+    for other in sorted(candidates, key=candidate_selection_key, reverse=True):
+        if not drawable(other) or other['qualityRank'] < best['qualityRank']:
+            continue
+        theirs = session_close_reference(key, other['signal'], now)
+        value = as_float(other['signal'].get('value'))
+        if (theirs and value and abs(value - price) < SAME_CLOSE_TOLERANCE
+                and (theirs['market'], theirs['completedSessionDate']) == (session['market'], session['completedSessionDate'])):
+            return other
+    return best
+
+
 def choose_signal(signal: dict[str, Any], providers: dict[str, list[dict[str, Any]]], last_good: dict[str, Any]) -> dict[str, Any]:
     key = signal['key']
     failures: list[dict[str, Any]] = []
@@ -1286,7 +1317,7 @@ def choose_signal(signal: dict[str, Any], providers: dict[str, list[dict[str, An
                                'ageHours': candidate_age_hours(retained_item)})
     showable_candidates = [item for item in candidates if item['quality'] in {'ok', 'suspect', 'stale'}]
     if showable_candidates:
-        best = max(showable_candidates, key=candidate_selection_key)
+        best = same_close_with_chart(key, max(showable_candidates, key=candidate_selection_key), showable_candidates)
         best['signal']['fallbackChain'] = failures
         return best['signal']
     last_good_signal = stale_from_last_good(signal, last_good, failures[-1]['reason'] if failures else 'provider_unavailable')

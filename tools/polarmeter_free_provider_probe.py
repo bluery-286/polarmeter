@@ -101,7 +101,9 @@ def previous_session_slot(
     A weekend-dated bar with no close is a placeholder, not a session: Yahoo's
     DX-Y.NYB series carries an empty Sunday bar (ICE opens Sunday evening), and
     on Monday 2026-11-09 that slot left the DXY change unknown and failed the
-    freshness audit for every run after 00:00 New York time.
+    freshness audit for every run after 00:00 New York time. A market holiday leaves
+    the same slot: ^VIX had an empty bar for Friday 2026-12-25, so its change stayed
+    unknown and the app kept the 12-24 value, without a chart, for three days.
     """
     zone_name = meta.get('exchangeTimezoneName')
     quote_time = meta.get('regularMarketTime')
@@ -114,12 +116,21 @@ def previous_session_slot(
             bar_day = datetime.fromtimestamp(float(timestamps[index]), zone).date()
             if bar_day >= quote_day:
                 continue
-            if bar_day.weekday() >= 5 and closes is not None and index < len(closes) and closes[index] is None:
+            empty = closes is not None and index < len(closes) and closes[index] is None
+            if empty and (bar_day.weekday() >= 5 or is_market_holiday(str(zone_name), bar_day)):
                 continue
             return index
     except (TypeError, ValueError, OverflowError, KeyError):
         return None
     return None
+
+
+def is_market_holiday(zone_name: str, day: Any) -> bool:
+    """A full-day closure of the exchange's home market (Chicago is ^VIX, New York the ETFs and DXY)."""
+    from polarmeter_market_calendar import kr_market_closed_reason, us_market_closed_reason
+    closed = {'America/New_York': us_market_closed_reason, 'America/Chicago': us_market_closed_reason,
+              'Asia/Seoul': kr_market_closed_reason}.get(zone_name)
+    return closed is not None and closed(datetime(day.year, day.month, day.day, 12, tzinfo=ZoneInfo(zone_name))) is not None
 
 
 def yahoo_chart_change_fields(
