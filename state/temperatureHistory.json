@@ -1,44 +1,29 @@
 {
  "anchorTimeKst": "00:00",
  "basis": "kst_calendar_day_latest_settled_market_session",
- "comparisonDateKst": "2026-12-27",
- "currentDateKst": "2026-12-28",
+ "comparisonDateKst": "2026-12-28",
+ "currentDateKst": "2026-12-29",
  "dailyDelta": {
   "kr": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-27T14:26:28.489889Z",
-   "comparisonDateKst": "2026-12-27",
+   "comparisonAsOf": "2026-12-28T14:47:40.961527Z",
+   "comparisonDateKst": "2026-12-28",
    "currentScore": 48,
-   "delta": -1,
-   "previousScore": 49
+   "delta": 0,
+   "previousScore": 48
   },
   "reason": null,
   "status": "ready",
   "us": {
    "basis": "previous_kst_date",
-   "comparisonAsOf": "2026-12-27T14:26:28.489889Z",
-   "comparisonDateKst": "2026-12-27",
+   "comparisonAsOf": "2026-12-28T14:47:40.961527Z",
+   "comparisonDateKst": "2026-12-28",
    "currentScore": 41,
-   "delta": -11,
-   "previousScore": 52
+   "delta": -3,
+   "previousScore": 44
   }
  },
  "items": [
-  {
-   "asOf": "2026-12-22T14:43:00.163865Z",
-   "dateKst": "2026-12-22",
-   "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-22T14:43:00.163865Z",
-   "krLabel": "중립 · 관망",
-   "krScore": 45,
-   "krSettled": true,
-   "sessionType": "after_market",
-   "source": "score_core_v2_normal_freshness",
-   "usAsOf": "2026-12-22T14:16:49.213649Z",
-   "usLabel": "중립 · 관망",
-   "usScore": 47,
-   "usSettled": true
-  },
   {
    "asOf": "2026-12-23T14:47:48.140159Z",
    "dateKst": "2026-12-23",
@@ -128,9 +113,24 @@
    "usLabel": "중립 · 관망",
    "usScore": 44,
    "usSettled": true
+  },
+  {
+   "asOf": "2026-12-28T15:02:20.753285Z",
+   "dateKst": "2026-12-29",
+   "inputPolicyVersion": "last-close-session-v1",
+   "krAsOf": "2026-12-28T15:02:20.753285Z",
+   "krLabel": "중립 · 관망",
+   "krScore": 48,
+   "krSettled": true,
+   "sessionType": "pre_market",
+   "source": "score_core_v2_normal_freshness",
+   "usAsOf": "2026-12-28T14:19:53.195622Z",
+   "usLabel": "중립 · 관망",
+   "usScore": 44,
+   "usSettled": true
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-28T14:47:40.961527Z",
+ "updatedAt": "2026-12-28T15:02:20.753285Z",
  "version": "temperature-history-v1"
 }
