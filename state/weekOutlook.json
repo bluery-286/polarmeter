@@ -1,16 +1,16 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-28T00:16:55Z",
+ "generatedAt": "2026-12-28T00:33:50Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-24",
    "close": {
-    "basis": "morning_forecast",
-    "call": "none",
-    "hitPct": null,
+    "basis": "actual_open",
+    "call": "down",
+    "hitPct": 90.2,
     "lean": "down",
-    "sampleDays": null,
-    "tier": "none"
+    "sampleDays": 3620,
+    "tier": "clear"
    },
    "days": [
     {
@@ -77,16 +77,17 @@
      "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-27T23:26:41Z",
+   "issuedAt": "2026-12-28T00:33:50Z",
    "open": {
-    "basis": "morning_forecast",
+    "actualPct": -1.4,
+    "basis": "us_session",
     "call": "none",
-    "hitPct": null,
-    "lean": "down",
-    "sampleDays": null,
+    "hitPct": 63.2,
+    "lean": "up",
+    "sampleDays": 2620,
     "tier": "none"
    },
-   "slot": "0650",
+   "slot": "0905",
    "target": "2026-12-28"
   },
   "us": {
@@ -289,7 +290,7 @@
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
- "status": "partial",
+ "status": "ready",
  "track": {
   "dayLog": {
    "kr": {
@@ -305,15 +306,6 @@
    }
   },
   "revisions": [
-   {
-    "at": "2026-12-08T00:22:42Z",
-    "date": "2026-12-08",
-    "from": "none",
-    "kind": "close",
-    "market": "kr",
-    "slot": "0905",
-    "to": "down:clear"
-   },
    {
     "at": "2026-12-08T21:16:39Z",
     "date": "2026-12-09",
@@ -664,6 +656,15 @@
     "market": "kr",
     "slot": "0650",
     "to": "none"
+   },
+   {
+    "at": "2026-12-28T00:33:50Z",
+    "date": "2026-12-28",
+    "from": "none",
+    "kind": "close",
+    "market": "kr",
+    "slot": "0905",
+    "to": "down:clear"
    }
   ],
   "rows": [
@@ -2459,6 +2460,14 @@
       "rangePct": 2.87,
       "slot": "0650",
       "stage": 4
+     },
+     {
+      "at": "2026-12-28T00:33:50Z",
+      "close": "down:clear",
+      "open": "none",
+      "rangePct": 2.87,
+      "slot": "0905",
+      "stage": 4
      }
     ],
     "market": "kr",
@@ -2546,7 +2555,5 @@
    }
   }
  },
- "waiting": {
-  "kr": "kr_open_missing"
- }
+ "waiting": null
 }
