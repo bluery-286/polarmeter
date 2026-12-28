@@ -17,7 +17,7 @@ Copy is SPEC §13.4, every number read from `morningForecast.current` (`copy`, `
 `morningForecast.scorecard`. The first sentence of a call-day body is the card title after its comma, word for word; the
 record piece counts real forecasts only (see `record_clause`). SPEC §6.5 is checked again here at run time (same word lists as the coach brief); a notification
 body may hold more than one sentence, so the digit rule applies to the body as a whole. Length limits are on the Korean text
-(title 20, body 60 characters); the English text has a looser, fixed ceiling because the SPEC's own English title is longer.
+(title 20, body 60 characters, 105 for the morning forecast with its night record); the English text has a looser, fixed ceiling because the SPEC's own English title is longer.
 """
 from __future__ import annotations
 
@@ -55,6 +55,10 @@ LIMIT_TITLE_KO = 20
 LIMIT_BODY_KO = 60
 LIMIT_TITLE_EN = 36
 LIMIT_BODY_EN = 100
+# 2026-12-28 형 "한 줄 붙이기": the morning body may also say what KOSPI's close did after nights like this one.
+# The forecast itself comes first, so a phone that cuts the text cuts the record, not the forecast.
+LIMIT_MORNING_BODY_KO = 105
+LIMIT_MORNING_BODY_EN = 180
 
 TOPIC_PATTERN = re.compile(r'^kr_(forecast_call|forecast_daily|result|us_evening_optin_v1)_(ko|en)$')
 ID_PATTERN = re.compile(r'^(kr_forecast|kr_result|us_evening):(\d{4}-\d{2}-\d{2})$')
@@ -167,6 +171,39 @@ def fit(texts: list[str], limit: int) -> str | None:
     return next((text for text in texts if len(text) <= limit), None)
 
 
+# ---------------------------------------------------------------- the night record (형 2026-12-28)
+
+# KOSPI close-to-close after ONE S&P 500 session, 2,487 days from 2016-01 to 2026-12; the same table as the app's home card
+# (app src/domain/dayRange.ts SCENES.kr). Share of days that closed up: 79% after +1% or more, 55% in between, 26% after -1% or less.
+NIGHT_EDGE_PCT = 1.0
+NIGHT_RECORD = {
+    'up': ('이런 밤 뒤 코스피 종가는 10번 중 8번 올랐어요', 'After such nights KOSPI closed higher 8 times in 10'),
+    'flat': ('이런 밤 뒤 코스피 종가는 반반이었어요', 'After such nights KOSPI closed up about half the time'),
+    'down': ('이런 밤 뒤 코스피 종가는 10번 중 7번 내렸어요', 'After such nights KOSPI closed lower 7 times in 10'),
+}
+
+
+def night_record(current: Mapping[str, Any]) -> tuple[str, str] | None:
+    """The S&P 500 move and the record sentence, or None (the body then stays as it was).
+
+    None when the US market closed more than once since the last Korean close (the record counts single sessions), when the
+    number is missing or not believable, and when the record points against today's open call: "opens lower" next to
+    "rose 8 times in 10" would read as two forecasts."""
+    sessions, inputs = current.get('usSessions'), current.get('inputs')
+    spy = cb.num(inputs.get('spyPct')) if isinstance(inputs, Mapping) else None
+    if spy is None or abs(spy) >= eb.SUSPECT_ABS_PCT or not isinstance(sessions, list) or len(sessions) != 1:
+        return None
+    side = 'up' if spy >= NIGHT_EDGE_PCT else 'down' if spy <= -NIGHT_EDGE_PCT else 'flat'
+    if {side, (current.get('predicted') or {}).get('openCall')} == {'up', 'down'}:
+        return None
+    move = mf.fmt_pct(spy, 1, True)
+    if side == 'flat' and move[1:] == '1.0%':
+        move = mf.fmt_pct(spy, 2, True)   # +0.99% must not print as +1.0%, which has another record
+    monday = mf.issued_note_copy(current) is not None   # made on Saturday, read on Monday: not "overnight"
+    ko, en = NIGHT_RECORD[side]
+    return (f"{'지난 미국장' if monday else '밤사이'} S&P500 {move}. {ko}", f"{'Last session' if monday else 'Overnight'} S&P 500 {move}. {en}")
+
+
 # ---------------------------------------------------------------- copy (SPEC §13.4)
 
 FUTURES_CLAUSES = {
@@ -184,6 +221,7 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
         return None
     call = pred.get('openCall')
     record = record_clause(scorecard)
+    night = night_record(current) if clause is None else None   # the futures body has its own, newer US number
     if call in ('down', 'up'):
         lead_pair = lead_sentence(current)
         if lead_pair is None:
@@ -192,7 +230,7 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
         stat = text_pair(copy.get('openStat'))
         if stat is None:
             return None
-        bodies = {}
+        bodies, with_night = {}, {}
         # 2026-12-12 (형 승인 묶음 '출근길 3초 브리핑', 애착이 제품 검토): 알림만 보고 끝나지 않게 '앱을 열 이유'를 한 토막
         # 붙인다. 카드에 실제로 있는 근거 칩 수만 말하고, 글자 수가 넘치면 기록보다 먼저 뺀다.
         chips = copy.get('chips') if isinstance(copy.get('chips'), list) else []
@@ -216,8 +254,14 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
                               + ([f'{head}{tease}'] if tease else [])
                               + [head])   # the teaser goes first, then the record
             limit = LIMIT_BODY_KO if lang == 'ko' else LIMIT_BODY_EN
+            if night:
+                # the KOSPI open was named just before, so the Korean line only says 종가
+                line = night[index].replace('코스피 종가', '종가')
+                with_night[lang] = f"{head}{' · ' + note if issued else ''}. {line}"
             bodies[lang] = next((text for text in candidates
                                  if len(text.replace(FUTURES_PCT_PLACEHOLDER, FUTURES_WIDEST_PCT)) <= limit), None)
+        if night and len(with_night['ko']) <= LIMIT_MORNING_BODY_KO and len(with_night['en']) <= LIMIT_MORNING_BODY_EN:
+            bodies = with_night   # both languages or neither
         return (TITLE_MORNING, pair(bodies['ko'], bodies['en'])) if all(bodies.values()) else None
     if call == 'none':
         chips = copy.get('chips')
@@ -226,6 +270,8 @@ def morning_copy(current: Mapping[str, Any], scorecard: Any,
         first, second = text_pair(chips[0]), text_pair(chips[1])
         if first is None or second is None:
             return None
+        if night:
+            return TITLE_MORNING, pair(f"{NO_CALL_LEAD['ko']}. {night[0]}", f"{NO_CALL_LEAD['en']}. {night[1]}")
         ko = f"{NO_CALL_LEAD['ko']}. 밤사이 {first[0]}, {second[0]}"
         en = f"{NO_CALL_LEAD['en']}. Overnight: {first[1]}, {second[1]}"
         if len(ko) > LIMIT_BODY_KO or len(en) > LIMIT_BODY_EN:
@@ -465,7 +511,8 @@ def build_items(snapshot: Mapping[str, Any], now: datetime, fetch: Any = None) -
 def item_problems(item: Mapping[str, Any]) -> list[str]:
     """Every §6.5 violation in an item's title and body (empty list when clean)."""
     problems: list[str] = []
-    for field, limits in (('title', (LIMIT_TITLE_KO, LIMIT_TITLE_EN)), ('body', (LIMIT_BODY_KO, LIMIT_BODY_EN))):
+    body_limits = (LIMIT_MORNING_BODY_KO, LIMIT_MORNING_BODY_EN) if item.get('kind') == 'kr_forecast' else (LIMIT_BODY_KO, LIMIT_BODY_EN)
+    for field, limits in (('title', (LIMIT_TITLE_KO, LIMIT_TITLE_EN)), ('body', body_limits)):
         node = item.get(field)
         for lang, limit in zip(LANGS, limits):
             text = node.get(lang) if isinstance(node, Mapping) else None
