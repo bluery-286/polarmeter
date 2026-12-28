@@ -146,7 +146,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-28T06:57:07Z",
+ "generatedAt": "2026-12-28T08:16:51Z",
  "ledger": [
   {
    "actual": {
@@ -2533,5 +2533,17 @@
    "sessions": 20
   }
  },
- "status": "ok"
+ "status": "ok",
+ "usCloses": {
+  "EWY": {
+   "2026-12-24": 126.69
+  },
+  "SOXX": {
+   "2026-12-24": 141.76
+  },
+  "SPY": {
+   "2026-12-24": 740.23
+  }
+ },
+ "waitReason": null
 }
