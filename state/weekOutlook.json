@@ -1,37 +1,36 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-28T21:17:04Z",
+ "generatedAt": "2026-12-28T22:53:56Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-28",
    "close": {
-    "basis": "sp_futures_since_kr_close",
+    "basis": "morning_forecast",
     "call": "none",
-    "futuresPct": -0.17,
-    "hitPct": 56.5,
-    "lean": "down",
-    "sampleDays": 443,
+    "hitPct": null,
+    "lean": "up",
+    "sampleDays": 103,
     "tier": "none"
    },
    "days": [
     {
      "closed": false,
-     "conePct": 4.96,
+     "conePct": 4.09,
      "date": "2026-12-29",
-     "rangePct": 2.89,
+     "rangePct": 2.2,
      "sessionsAhead": 0,
      "stageRecord": {
-      "meanAbsPct": 1.77,
-      "over2Pct": 29.1
+      "meanAbsPct": 1.82,
+      "over2Pct": 30.5
      },
      "swingStage": 4,
      "weekday": 1
     },
     {
      "closed": false,
-     "conePct": 7.12,
+     "conePct": 6.5,
      "date": "2026-12-30",
-     "rangePct": 2.98,
+     "rangePct": 2.94,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.76,
@@ -66,9 +65,9 @@
     },
     {
      "closed": false,
-     "conePct": 9.08,
+     "conePct": 8.57,
      "date": "2027-01-04",
-     "rangePct": 3.29,
+     "rangePct": 3.26,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
@@ -78,9 +77,16 @@
      "weekday": 0
     }
    ],
-   "issuedAt": "2026-12-28T15:17:24Z",
-   "open": null,
-   "slot": "0010",
+   "issuedAt": "2026-12-28T22:53:56Z",
+   "open": {
+    "basis": "morning_forecast",
+    "call": "up",
+    "hitPct": 85.4,
+    "lean": "up",
+    "sampleDays": 103,
+    "tier": "clear"
+   },
+   "slot": "0650",
    "target": "2026-12-29"
   },
   "us": {
@@ -2530,6 +2536,14 @@
       "open": null,
       "rangePct": 2.89,
       "slot": "0010",
+      "stage": 4
+     },
+     {
+      "at": "2026-12-28T22:53:56Z",
+      "close": "none",
+      "open": "up:clear",
+      "rangePct": 2.2,
+      "slot": "0650",
       "stage": 4
      }
     ],

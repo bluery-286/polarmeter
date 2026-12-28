@@ -1,152 +1,107 @@
 {
  "current": {
-  "actual": {
-   "closePct": -2.05,
-   "intradayPct": -0.66,
-   "openPct": -1.4,
-   "source": "naver_index_price"
+  "actual": null,
+  "analog": {
+   "bucket": "open_0.3_0.6",
+   "closeSame": 67,
+   "days": 103,
+   "openSame": 88,
+   "period": "2023-12 ~ 2026-11",
+   "widened": false
   },
-  "analog": null,
-  "basisKrSession": "2026-12-24",
+  "basisKrSession": "2026-12-28",
   "copy": {
    "badge": {
-    "en": "Weak signal",
-    "ko": "신호 약함",
-    "tone": "neutral"
+    "en": "Moderate signal",
+    "ko": "신호 보통",
+    "tone": "plus"
    },
    "chips": [
     {
-     "en": "S&P 500 +0.8%",
-     "ko": "S&P500 +0.8%",
+     "en": "S&P 500 −0.2%",
+     "ko": "S&P500 −0.2%",
+     "tone": "neutral"
+    },
+    {
+     "en": "US chips +0.6%",
+     "ko": "미국 반도체 +0.6%",
      "tone": "plus"
     },
     {
-     "en": "US chips −1.0%",
-     "ko": "미국 반도체 −1.0%",
-     "tone": "minus"
-    },
-    {
-     "en": "Korea ETF vs KOSPI −0.9pp",
-     "ko": "한국 ETF 코스피 대비 −0.9%p",
-     "tone": "minus"
+     "en": "Korea ETF vs KOSPI +0.7pp",
+     "ko": "한국 ETF 코스피 대비 +0.7%p",
+     "tone": "plus"
     }
    ],
-   "openResult": {
-    "en": "Open −1.4%: no call made",
-    "ko": "시가 −1.4%, 방향 예보 없음"
+   "closeNote": {
+    "en": "Started like this, closed above (103 days)",
+    "ko": "이만큼 올라 시작해 플러스 마감 (103일 기준)"
    },
-   "resultBadge": {
-    "en": "No call",
-    "ko": "방향 없음",
-    "tone": "neutral"
+   "closeStat": {
+    "en": "67 of 103 days",
+    "ko": "103일 중 67일"
    },
-   "resultHeadline": {
-    "en": "No call for Dec 28",
-    "ko": "12월 28일은 방향을 내지 않았어요"
+   "openRange": {
+    "en": "Likely −1% to +1.5%",
+    "ko": "예상 범위 −1 ~ +1.5%"
    },
-   "resultRows": [
-    {
-     "actual": {
-      "en": "−1.4%",
-      "ko": "−1.4%"
-     },
-     "forecast": {
-      "en": "No call",
-      "ko": "방향 없음"
-     },
-     "hit": null,
-     "key": "open",
-     "label": {
-      "en": "Open direction",
-      "ko": "시가 방향"
-     }
-    },
-    {
-     "actual": {
-      "en": "−1.4%",
-      "ko": "−1.4%"
-     },
-     "forecast": {
-      "en": "—",
-      "ko": "—"
-     },
-     "hit": null,
-     "key": "open_size",
-     "label": {
-      "en": "Open size",
-      "ko": "시가 크기"
-     }
-    },
-    {
-     "actual": {
-      "en": "−2.0%",
-      "ko": "−2.0%"
-     },
-     "forecast": {
-      "en": "Not forecast",
-      "ko": "예보 안 함"
-     },
-     "hit": null,
-     "key": "close",
-     "label": {
-      "en": "Close direction",
-      "ko": "종가 방향"
-     }
-    }
-   ],
-   "resultTitle": {
-    "en": "Dec 28 forecast result",
-    "ko": "12월 28일 예보 결과"
+   "openRangeNote": {
+    "en": "5 of 10 opens fell inside in the last year",
+    "ko": "최근 1년 10번 중 5번은 이 범위 안"
+   },
+   "openStat": {
+    "en": "slightly higher (under +0.5%)",
+    "ko": "소폭 오름(+0.5% 안쪽)"
+   },
+   "past": {
+    "en": "88 of 103 days with an overnight signal this positive opened higher (since Dec 2023).",
+    "ko": "밤사이 신호가 이만큼 좋았던 103일 중 88일은 상승 출발했어요. (2023년 12월부터)"
    },
    "say": {
-    "en": "On days with a signal this weak the close direction was right only 56% of the time. I will not pretend to call it.",
-    "id": "H4",
-    "ko": "신호가 이 정도로 약한 날은 종가 방향이 56%만 맞았어요. 맞히는 척하지 않을게요."
+    "en": "At this signal strength the open direction was right 85% of the time. The close was right 68% of the time.",
+    "id": "H3",
+    "ko": "이 정도 신호면 시가 방향은 85% 맞았어요. 종가까지는 덜 맞아요(68%)."
    },
    "title": {
-    "en": "No call for Dec 28",
-    "ko": "12월 28일은 방향을 내지 않아요"
+    "en": "Korea is likely to open higher",
+    "ko": "오늘 한국장, 올라서 시작할 가능성이 높아요"
    }
   },
   "inputs": {
-   "ewyExcessPct": -0.95,
-   "ewyPct": -0.51,
-   "kospiPrevPct": 0.44,
-   "soxxPct": -0.96,
-   "spyPct": 0.79
+   "ewyExcessPct": 0.68,
+   "ewyPct": -1.37,
+   "kospiPrevPct": -2.05,
+   "soxxPct": 0.6,
+   "spyPct": -0.22
   },
-  "issuedAt": "2026-12-24T18:47:55Z",
+  "issuedAt": "2026-12-28T22:53:56Z",
   "modelVersion": "kospi-overnight-v1",
   "noForecastReason": null,
   "origin": "live",
   "predicted": {
    "closeCall": "none",
-   "closePct": -0.48,
+   "closePct": 0.39,
    "openBand": [
-    -0.84,
-    0.5
+    -0.66,
+    1.28
    ],
-   "openCall": "none",
-   "openPct": -0.17,
-   "strength": "weak",
+   "openCall": "up",
+   "openPct": 0.31,
+   "strength": "moderate",
    "topDriver": "ewyExcessPct"
   },
-  "result": {
-   "closeHit": null,
-   "openHit": null,
-   "openInBand": null
-  },
-  "state": "closed_scored",
-  "targetSession": "2026-12-28",
+  "result": null,
+  "state": "issued",
+  "targetSession": "2026-12-29",
   "usSessions": [
-   "2026-12-24"
+   "2026-12-28"
   ]
  },
  "disclaimer": {
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-28T15:02:22Z",
+ "generatedAt": "2026-12-28T22:53:56Z",
  "ledger": [
   {
    "actual": {
@@ -2430,11 +2385,45 @@
    "usSessions": [
     "2026-12-24"
    ]
+  },
+  {
+   "actual": null,
+   "analog": {
+    "bucket": "open_0.3_0.6",
+    "closeSame": 67,
+    "days": 103,
+    "openSame": 88,
+    "period": "2023-12 ~ 2026-11",
+    "widened": false
+   },
+   "basisKrSession": "2026-12-28",
+   "issuedAt": "2026-12-28T22:53:56Z",
+   "modelVersion": "kospi-overnight-v1",
+   "noForecastReason": null,
+   "origin": "live",
+   "predicted": {
+    "closeCall": "none",
+    "closePct": 0.39,
+    "openBand": [
+     -0.66,
+     1.28
+    ],
+    "openCall": "up",
+    "openPct": 0.31,
+    "strength": "moderate",
+    "topDriver": "ewyExcessPct"
+   },
+   "result": null,
+   "state": "issued",
+   "targetSession": "2026-12-29",
+   "usSessions": [
+    "2026-12-28"
+   ]
   }
  ],
  "modelVersion": "kospi-overnight-v1",
- "nextIssueAt": "2026-12-28T21:45:00Z",
- "phase": "us_open",
+ "nextIssueAt": "2026-12-29T21:45:00Z",
+ "phase": "pre_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
@@ -2536,13 +2525,16 @@
  "status": "ok",
  "usCloses": {
   "EWY": {
-   "2026-12-24": 126.69
+   "2026-12-24": 126.69,
+   "2026-12-28": 124.96
   },
   "SOXX": {
-   "2026-12-24": 141.76
+   "2026-12-24": 141.76,
+   "2026-12-28": 142.61
   },
   "SPY": {
-   "2026-12-24": 740.23
+   "2026-12-24": 740.23,
+   "2026-12-28": 738.58
   }
  },
  "waitReason": null
