@@ -115,10 +115,10 @@
    "usSettled": true
   },
   {
-   "asOf": "2026-12-29T19:02:24.911150Z",
+   "asOf": "2026-12-29T19:17:40.340732Z",
    "dateKst": "2026-12-30",
    "inputPolicyVersion": "last-close-session-v1",
-   "krAsOf": "2026-12-29T19:02:24.911150Z",
+   "krAsOf": "2026-12-29T19:17:40.340732Z",
    "krLabel": "중립 · 관망",
    "krScore": 55,
    "krSettled": true,
@@ -131,6 +131,6 @@
   }
  ],
  "retentionDays": 7,
- "updatedAt": "2026-12-29T19:02:24.911150Z",
+ "updatedAt": "2026-12-29T19:17:40.340732Z",
  "version": "temperature-history-v1"
 }
