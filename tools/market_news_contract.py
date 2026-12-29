@@ -156,7 +156,7 @@ def big_contract(mn):
 
 def led_contract(mn):
     """An industry that moved with the KOSPI is said as such, never as the reason."""
-    chips = rows('[개장시황] 코스피·코스닥 동반 상승…반도체·자동차株 강세', '美, 쿠바 공습에도 코스피 상승… 반도체주 강세', '코스피, 반도체주 강세에 5200선 넘봐')
+    chips = rows('[개장시황] 코스피·코스닥 동반 상승…반도체·자동차株 강세', '美, 쿠바 공습에도 코스피 상승… 반도체주 강세', '코스피, 반도체주 강세에 5200선 돌파')
     assert mn.cause(chips, 'KR', 1)['kind'] is None and mn.led(chips, 1) == ('반도체주', 3), mn.led(chips, 1)
     assert mn.led(chips, -1) is None and mn.led(chips[:2], 1) is None
     assert mn.led(rows(*['코스피 상승…반도체주 강세'] * 3, hosts=HOSTS[:1]), 1) is None, 'one newsroom is one vote'
@@ -165,7 +165,10 @@ def led_contract(mn):
     assert mn.led(chips + rows('美 반도체주 약세에도 코스피 상승'), 1) == ('반도체주', 3), 'another country says nothing about this one'
     for title in ('코스피 상승…美 반도체·자동차주 강세', '코스피 상승…미 반도체, 자동차주 강세', '美 반도체주 강세에 코스피 상승', '코스피 상승…미국 반도체주 급등', '코스피 상승, 반도체주 약세에도 버텨', '코스피 상승…반도체 수출 호조',
                   '코스피 상승…비반도체주 강세', '코스피 상승…반도체주 상승폭 축소', '내년 코스피 상승 전망…반도체주 강세', '코스닥 상승…반도체주 강세',
-                  '삼성전자 반도체 강세', '코스피 상승…반도체주 상승 둔화', '코스피 상승…글로벌 반도체주 랠리', '코스피 상승…반도체주 강세 기대', '코스피 상승…반도체주 강세 주춤'):
+                  '삼성전자 반도체 강세', '코스피 상승…반도체주 상승 둔화', '코스피 상승…글로벌 반도체주 랠리', '코스피 상승…반도체주 강세 기대', '코스피 상승…반도체주 강세 주춤',
+                  # Codex on PR 140: a forecast, a foreign clause behind a comma, an index that fell, another day.
+                  '코스피 상승…반도체주 강세 예상', '코스피 상승…반도체주 상승 가능성', '美, 반도체주 강세에 코스피 상승', '코스피 하락에도 반도체주 강세', '코스피 하락…반도체주 강세',
+                  '전일 코스피 상승…반도체주 강세', '지난주 코스피 상승…반도체주 강세', '코스피, 반도체주 강세에 5200선 넘봐'):
         assert mn.led(rows(*[title] * 3), 1) is None, title
     assert mn.led(rows('코스피 하락…자동차주 급락', '코스피, 자동차주 약세에 하락', '코스피 약세…자동차株 일제히 하락'), -1) == ('자동차주', 3)
 
