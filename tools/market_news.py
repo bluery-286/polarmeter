@@ -839,10 +839,11 @@ def upcoming(snapshot, now):
 # otherwise say that nothing was found (2026-12-29: three newsrooms named chip stocks and the app said nothing).
 SECTORS = (('반도체주', '반도체'), ('자동차주', '자동차'), ('2차전지주', '(?:2차\\s?전지|이차전지|배터리)'), ('바이오주', '(?:제약\\s?·?\\s?)?바이오'),
            ('방산주', '방산'), ('조선주', '조선'), ('금융주', '(?:금융|은행|증권)'), ('원전주', '원전'))
-_SECTOR_LIST = r'(?:주|株)?(?:\s?[·,]\s?[가-힣A-Z0-9]{2,6}){0,2}(?:주|株)?(?:들|도|가|이|는)?\s?(?:일제히\s?|동반\s?|나란히\s?)?'
+_SECTOR_LIST = r'(?:주|株)?(?:\s?[·,]\s?[가-힣A-Z0-9]{2,6}){0,2}(?:주|株)(?:들|도|가|이|는)?\s?(?:일제히\s?|동반\s?|나란히\s?)?'
 _ABROAD = re.compile(r'(?<![가-힣])(?:美|미국|미\s|뉴욕|中|중국|日|일본|대만|글로벌)\s?,?\s?[가-힣A-Z0-9]+(?:주|株)?(?:\s?[·,]\s?[가-힣A-Z0-9]+(?:주|株)?)*')   # a whole foreign list, "美 반도체·자동차주"
 _FOREIGN = r'(?<![가-힣])'
 _NOT_KEPT = r'(?!\s?(?:폭|세)?\s?(?:축소|둔화|주춤|꺾|멈|반납|제한|기대|전망|우려|여부|폭|예상|예측|가능|점쳐|관측))'
+_INDEX_MOVE = {side: re.compile(f'(?:{INDEX["KR"].pattern})[^…⋯,]{{0,16}}?(?:{words})') for side, words in ((1, UP), (-1, DOWN))}
 _OTHER_DAY = re.compile(r'전일|전날|어제|그제|지난\s?(?:주|달|해|\d|월|화|수|목|금)|작년|올해|올\s?들어|주간|월간|연간|이번\s?주|한\s?주|\d+\s?(?:일|주|달|개월|년)\s?전')   # not this session
 _SECTOR_MOVE = {1: r'(?:강세|급등|상승|반등|랠리|질주|↑)' + _NOT_KEPT, -1: r'(?:약세|급락|하락|폭락|추락|↓)' + _NOT_KEPT}
 SECTORS = tuple((name, {side: re.compile(_FOREIGN + pattern + _SECTOR_LIST + move) for side, move in _SECTOR_MOVE.items()}) for name, pattern in SECTORS)
@@ -857,6 +858,10 @@ def led(rows, sign, minimum=MIN_OUTLETS):
     for row in rows:
         text = tidy(row['title'])
         if re.search(NOT_NOW, row['title']) or _OTHER_DAY.search(text) or not INDEX['KR'].search(text):
+            continue
+        # Only the clauses about this market say where the index went, and a title that also has it moving the other way is unclear.
+        text = '…'.join(part for part in re.split('[…⋯]', text) if not re.search(US, part))
+        if _INDEX_MOVE[-sign].search(text):
             continue
         body = _ABROAD.sub('외국', argument(text))
         for name, move in SECTORS:
