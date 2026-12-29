@@ -841,7 +841,9 @@ SECTORS = (('반도체주', '반도체'), ('자동차주', '자동차'), ('2차�
            ('방산주', '방산'), ('조선주', '조선'), ('금융주', '(?:금융|은행|증권)'), ('원전주', '원전'))
 _SECTOR_LIST = r'(?:주|株)?(?:\s?[·,]\s?[가-힣A-Z0-9]{2,6}){0,2}(?:주|株)(?:들|도|가|이|는)?\s?(?:일제히\s?|동반\s?|나란히\s?)?'
 _ABROAD = re.compile(r'(?<![가-힣])(?:美|미국|미\s|뉴욕|中|중국|日|일본|대만|유럽|EU|글로벌|해외)\s?,?\s?[가-힣A-Z0-9]+(?:주|株)?(?:\s?[·,]\s?[가-힣A-Z0-9]+(?:주|株)?)*')   # a whole foreign list, "美 반도체·자동차주"
-_INDEX_MOVE = {side: re.compile(f'(?:{INDEX["KR"].pattern})(?:\\s?·\\s?코스닥)?(?:(?!코스닥)[^…⋯,]){{0,16}}?(?:{words})') for side, words in ((1, UP), (-1, DOWN))}
+# The KOSPI is the subject: "코스피 1% 상승", "코스피, 5200선 붕괴", or a remark handed to it, "공습에도 반등…코스피,".
+_INDEX_MOVE = {side: re.compile(rf'(?:{INDEX["KR"].pattern})(?:\s?·\s?코스닥)?\s?,?(?:(?!코스닥)[^…⋯,]){{0,16}}?(?:{words})|^(?:[^…⋯,]*에도\s?)?(?:{words})\s?[…⋯]\s?(?:{INDEX["KR"].pattern}),')
+               for side, words in ((1, UP), (-1, DOWN))}
 _OTHER_DAY = re.compile(r'전일|전날|어제|그제|지난\s?(?:주|달|해|\d|월|화|수|목|금)|작년|올해|올\s?들어|주간|월간|연간|이번\s?주|한\s?주|\d+\s?(?:일|주|달|개월|년)\s?전')   # not this session
 # Only a plain statement counts: it opens its clause (so "유럽 자동차주" does not) and nothing but a particle, a mark or the
 # index follows the move (so "약세 해소" and "강세 예상" do not). Any looser mention of the opposite still silences it.
@@ -867,11 +869,11 @@ def led(rows, sign, minimum=MIN_OUTLETS):
         text = '…'.join(part for part in re.split('[…⋯]', text) if not re.search(US, part))
         whole = _ABROAD.sub('외국', text)
         against |= {name for name, _, mention in SECTORS if mention[-sign].search(whole)}   # "반도체주 약세에도" is still a report of the opposite
-        if _INDEX_MOVE[-sign].search(text) or re.search('보합|혼조|횡보|제자리', text) or '코스닥' in text and not _INDEX_MOVE[sign].search(text):
+        if _INDEX_MOVE[-sign].search(text) or re.search('보합|혼조|횡보|제자리', text):
             continue
         body = _ABROAD.sub('외국', argument(text))
         for name, move, _ in SECTORS:
-            if move[sign].search(body) and direction(move[sign].sub(' ', text)) == sign:   # the index's own move, without the industry's
+            if move[sign].search(body) and _INDEX_MOVE[sign].search(move[sign].sub(' ', text)):   # the index's own move, without the industry's
                 same[name].add(outlet(row['host']))
     found = sorted(((len(who), name) for name, who in same.items() if name not in against and len(who) >= minimum), key=lambda x: (-x[0], x[1]))
     return (found[0][1], found[0][0]) if found else None
