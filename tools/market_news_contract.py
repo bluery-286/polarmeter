@@ -154,6 +154,36 @@ def big_contract(mn):
     assert mn.session_of('US', {'signals': {'sp500': {**kept['sp500'], 'dataAsOf': '2026-12-23T21:00:00Z'}}}, day) is None, 'an older one is not'
 
 
+def led_contract(mn):
+    """An industry that moved with the KOSPI is said as such, never as the reason."""
+    chips = rows('[개장시황] 코스피·코스닥 동반 상승…반도체·자동차株 강세', '美, 쿠바 공습에도 코스피 상승… 반도체주 강세', '코스피, 반도체주 강세에 5200선 넘봐')
+    assert mn.cause(chips, 'KR', 1)['kind'] is None and mn.led(chips, 1) == ('반도체주', 3), mn.led(chips, 1)
+    assert mn.led(chips, -1) is None and mn.led(chips[:2], 1) is None
+    assert mn.led(rows(*['코스피 상승…반도체주 강세'] * 3, hosts=HOSTS[:1]), 1) is None, 'one newsroom is one vote'
+    assert mn.led(chips + rows('코스피 상승 마감…반도체주는 약세'), 1) is None, 'a report of the opposite keeps it silent'
+    assert mn.led(chips + rows('코스피 상승, 반도체주 약세에도 버텨'), 1) is None, 'also when it stands in a despite clause'
+    assert mn.led(chips + rows('美 반도체주 약세에도 코스피 상승'), 1) == ('반도체주', 3), 'another country says nothing about this one'
+    for title in ('코스피 상승…美 반도체·자동차주 강세', '코스피 상승…미 반도체, 자동차주 강세', '美 반도체주 강세에 코스피 상승', '코스피 상승…미국 반도체주 급등', '코스피 상승, 반도체주 약세에도 버텨', '코스피 상승…반도체 수출 호조',
+                  '코스피 상승…비반도체주 강세', '코스피 상승…반도체주 상승폭 축소', '내년 코스피 상승 전망…반도체주 강세', '코스닥 상승…반도체주 강세',
+                  '삼성전자 반도체 강세', '코스피 상승…반도체주 상승 둔화', '코스피 상승…글로벌 반도체주 랠리', '코스피 상승…반도체주 강세 기대', '코스피 상승…반도체주 강세 주춤'):
+        assert mn.led(rows(*[title] * 3), 1) is None, title
+    assert mn.led(rows('코스피 하락…자동차주 급락', '코스피, 자동차주 약세에 하락', '코스피 약세…자동차株 일제히 하락'), -1) == ('자동차주', 3)
+
+    def fetch(stamp):
+        return chips if stamp.hour == 1 and stamp.minute == 0 else []
+    with tempfile.TemporaryDirectory() as cache:
+        result = mn.build(snapshot(1.67), NOW, cache, fetch)
+        block = result['markets'][0]
+        assert block['summary'] == '뚜렷한 이유는 아직 모이지 않았어요. 언론사 3곳은 반도체주 강세를 함께 전했어요.' and block['kind'] is None and not block['causes'], block
+        for words in ('뚜렷한 이유는 아직 모이지 않았어요. 언론사 3곳은 반도체주 약세를 함께 전했어요.', '언론사 3곳은 반도체주 강세를 함께 전했어요.', block['summary'].replace('3곳', '2곳')):
+            wrong = copy.deepcopy(result)
+            wrong['markets'][0]['summary'] = words
+            assert refused(wrong), words
+        quiet = copy.deepcopy(result)
+        quiet['markets'][0]['changePct'] = 0.1
+        assert refused(quiet), 'a quiet day names no industry'
+
+
 def snapshot(pct=-2.21):
     def signal(value, change):
         return {'status': 'ok', 'value': value, 'changePct': change, 'dataAsOf': '2026-12-22T06:30:00Z'}
@@ -171,6 +201,7 @@ def refused(result):
 
 def main():
     big_contract(mn)
+    led_contract(mn)
     prices_contract(mn)
     mn.price.official_moves = lambda names: {}   # no test below reads the network
     day = rows('코스피, 美 반도체 수출규제에 2% 하락', '美 반도체 수출통제 우려에…코스피 하락 마감', '반도체 수출 통제 쇼크, 코스피 급락')

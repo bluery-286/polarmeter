@@ -835,6 +835,42 @@ def upcoming(snapshot, now):
     return sorted(out, key=lambda item: item['at'])[:3]
 
 
+# Which industry moved with the KOSPI. It is not a reason, so it never becomes a cause; it only fills the sentence that would
+# otherwise say that nothing was found (2026-12-29: three newsrooms named chip stocks and the app said nothing).
+SECTORS = (('반도체주', '반도체'), ('자동차주', '자동차'), ('2차전지주', '(?:2차\\s?전지|이차전지|배터리)'), ('바이오주', '(?:제약\\s?·?\\s?)?바이오'),
+           ('방산주', '방산'), ('조선주', '조선'), ('금융주', '(?:금융|은행|증권)'), ('원전주', '원전'))
+_SECTOR_LIST = r'(?:주|株)?(?:\s?[·,]\s?[가-힣A-Z0-9]{2,6}){0,2}(?:주|株)?(?:들|도|가|이|는)?\s?(?:일제히\s?|동반\s?|나란히\s?)?'
+_ABROAD = re.compile(r'(?<![가-힣])(?:美|미국|미\s|뉴욕|中|중국|日|일본|대만|글로벌)\s?[가-힣A-Z0-9]+(?:주|株)?(?:\s?[·,]\s?[가-힣A-Z0-9]+(?:주|株)?)*')   # a whole foreign list, "美 반도체·자동차주"
+_FOREIGN = r'(?<![가-힣])'
+_NOT_KEPT = r'(?!\s?(?:폭|세)?\s?(?:축소|둔화|주춤|꺾|멈|반납|제한|기대|전망|우려|여부|폭))'
+_SECTOR_MOVE = {1: r'(?:강세|급등|상승|반등|랠리|질주|↑)' + _NOT_KEPT, -1: r'(?:약세|급락|하락|폭락|추락|↓)' + _NOT_KEPT}
+SECTORS = tuple((name, {side: re.compile(_FOREIGN + pattern + _SECTOR_LIST + move) for side, move in _SECTOR_MOVE.items()}) for name, pattern in SECTORS)
+
+
+def led(rows, sign, minimum=MIN_OUTLETS):
+    """(industry, outlets) when enough KOSPI reports of this direction say one industry moved the same way, else None.
+
+    One report that says the opposite of the same industry is enough to stay silent: the day turned, or a title was misread.
+    """
+    same, against = defaultdict(set), set()
+    for row in rows:
+        text = tidy(row['title'])
+        if re.search(NOT_NOW, row['title']) or not INDEX['KR'].search(text):
+            continue
+        body = _ABROAD.sub('외국', argument(text))
+        for name, move in SECTORS:
+            if move[-sign].search(_ABROAD.sub('외국', text)):   # "반도체주 약세에도" is still a report of the opposite
+                against.add(name)
+            elif direction(text) == sign and move[sign].search(body):
+                same[name].add(outlet(row['host']))
+    found = sorted(((len(who), name) for name, who in same.items() if name not in against and len(who) >= minimum), key=lambda x: (-x[0], x[1]))
+    return (found[0][1], found[0][0]) if found else None
+
+
+def led_text(name, outlets, sign):
+    return f"뚜렷한 이유는 아직 모이지 않았어요. 언론사 {outlets}곳은 {name} {'강세' if sign > 0 else '약세'}를 함께 전했어요."
+
+
 def summary(kind, causes, sign, pct, market='KR', early=False):
     """One sentence in our own words. It never says more than the count supports."""
     verb = '오른' if sign > 0 else '내린'
@@ -883,6 +919,9 @@ def market_block(market, snapshot, now, cache, fetch=_fetch):
         kind, causes, reports, outlets = found['kind'], found['causes'], found['reports'], found['outlets']
     causes = [{'label': _public(item['label']), 'outlets': item['outlets'], 'links': item['links']} for item in causes]
     text = summary(kind, causes, sign, pct, market, early=end < start + length - timedelta(hours=2))
+    industry = led(rows, sign) if market == 'KR' and kind is None and abs(pct) >= QUIET_PCT else None
+    if industry:
+        text = led_text(*industry, sign)
     return {'market': market, 'index': name, 'session': session.isoformat(), 'changePct': round(float(pct), 2),
             'kind': kind, 'summary': text, 'causes': causes, 'facts': facts(market, snapshot['signals']), 'reports': reports, 'outlets': outlets,
             'checkedThrough': end.isoformat().replace('+00:00', 'Z')}
@@ -947,6 +986,8 @@ def check(result):
                           'checkedThrough'} or block['market'] not in MARKETS or block['kind'] not in ('reason', 'flow', None):
             raise ValueError('market news block')
         words = {summary(block['kind'], block['causes'], sign, pct, block['market'], early) for sign in (1, -1) for pct in (0, 9) for early in (True, False)}
+        if block['market'] == 'KR' and block['kind'] is None and abs(block['changePct']) >= QUIET_PCT:
+            words |= {led_text(name, count, 1 if block['changePct'] > 0 else -1) for name, _ in SECTORS for count in range(MIN_OUTLETS, len(OUTLETS) + 1)}
         if block['summary'] not in words or any(set(fact) != {'label', 'text'} or fact['label'] not in {name for _, name, _ in FACTS[block['market']]}
                                                 or not re.fullmatch(r'[-+−\d.,%원p() ]{1,40}', fact['text']) for fact in block['facts']):
             raise ValueError('market news words')
