@@ -1,16 +1,16 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-29T00:16:28Z",
+ "generatedAt": "2026-12-29T00:33:49Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-28",
    "close": {
-    "basis": "morning_forecast",
-    "call": "none",
-    "hitPct": null,
+    "basis": "actual_open",
+    "call": "up",
+    "hitPct": 90.2,
     "lean": "up",
-    "sampleDays": 103,
-    "tier": "none"
+    "sampleDays": 3620,
+    "tier": "clear"
    },
    "days": [
     {
@@ -77,16 +77,17 @@
      "weekday": 0
     }
    ],
-   "issuedAt": "2026-12-28T22:53:56Z",
+   "issuedAt": "2026-12-29T00:33:49Z",
    "open": {
-    "basis": "morning_forecast",
+    "actualPct": 0.82,
+    "basis": "us_session",
     "call": "up",
-    "hitPct": 85.4,
+    "hitPct": 86.2,
     "lean": "up",
-    "sampleDays": 103,
-    "tier": "clear"
+    "sampleDays": 2620,
+    "tier": "lean"
    },
-   "slot": "0650",
+   "slot": "0905",
    "target": "2026-12-29"
   },
   "us": {
@@ -289,7 +290,7 @@
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
- "status": "partial",
+ "status": "ready",
  "track": {
   "dayLog": {
    "kr": {
@@ -305,24 +306,6 @@
    }
   },
   "revisions": [
-   {
-    "at": "2026-12-08T21:16:39Z",
-    "date": "2026-12-09",
-    "from": 4,
-    "kind": "swing",
-    "market": "us",
-    "slot": "close",
-    "to": 3
-   },
-   {
-    "at": "2026-12-08T21:16:39Z",
-    "date": "2026-12-10",
-    "from": 4,
-    "kind": "swing",
-    "market": "us",
-    "slot": "close",
-    "to": 3
-   },
    {
     "at": "2026-12-08T21:16:39Z",
     "date": "2026-12-11",
@@ -664,6 +647,24 @@
     "market": "kr",
     "slot": "0905",
     "to": "down:clear"
+   },
+   {
+    "at": "2026-12-29T00:33:49Z",
+    "date": "2026-12-29",
+    "from": "up:clear",
+    "kind": "open",
+    "market": "kr",
+    "slot": "0905",
+    "to": "up:lean"
+   },
+   {
+    "at": "2026-12-29T00:33:49Z",
+    "date": "2026-12-29",
+    "from": "none",
+    "kind": "close",
+    "market": "kr",
+    "slot": "0905",
+    "to": "up:clear"
    }
   ],
   "rows": [
@@ -2553,6 +2554,14 @@
       "rangePct": 2.2,
       "slot": "0650",
       "stage": 4
+     },
+     {
+      "at": "2026-12-29T00:33:49Z",
+      "close": "up:clear",
+      "open": "up:lean",
+      "rangePct": 2.2,
+      "slot": "0905",
+      "stage": 4
      }
     ],
     "market": "kr",
@@ -2640,7 +2649,5 @@
    }
   }
  },
- "waiting": {
-  "kr": "kr_open_missing"
- }
+ "waiting": null
 }
