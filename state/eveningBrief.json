@@ -1,12 +1,20 @@
 {
  "current": {
-  "actual": null,
+  "actual": {
+   "afterOpenPct": -0.18,
+   "closePct": -0.34,
+   "source": "yahoo_gspc"
+  },
   "call": "none",
   "copy": {
    "events": [],
    "kospi": {
     "en": "Overnight chips and Korea ETF moves feed tomorrow's 8:05 morning forecast.",
     "ko": "밤사이 반도체와 한국 관련 ETF 흐름은 내일 아침 8:05 꽁치 예보에 이어서 반영돼요."
+   },
+   "result": {
+    "en": "S&P 500 closed −0.34%",
+    "ko": "S&P 500 −0.34% 마감"
    },
    "start": {
     "en": "S&P futures −0.16% · Nasdaq futures −0.37% (21:17 KST, vs previous close)",
@@ -26,7 +34,7 @@
   "outcome": null,
   "prevSession": "2026-12-28",
   "restReason": null,
-  "state": "issued",
+  "state": "scored",
   "stats": null,
   "targetSession": "2026-12-29"
  },
@@ -34,7 +42,7 @@
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-29T12:17:47Z",
+ "generatedAt": "2026-12-29T21:16:28Z",
  "ledger": [
   {
    "actual": {
@@ -1286,7 +1294,11 @@
    "targetSession": "2026-12-28"
   },
   {
-   "actual": null,
+   "actual": {
+    "afterOpenPct": -0.18,
+    "closePct": -0.34,
+    "source": "yahoo_gspc"
+   },
    "call": "none",
    "inputs": {
     "esPct": -0.16,
@@ -1297,14 +1309,14 @@
    "outcome": null,
    "prevSession": "2026-12-28",
    "restReason": null,
-   "state": "issued",
+   "state": "scored",
    "stats": null,
    "targetSession": "2026-12-29"
   }
  ],
  "modelVersion": "us-start-hold-v1",
  "nextIssueAt": "2026-12-30T12:00:00Z",
- "phase": "evening",
+ "phase": "scored",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
