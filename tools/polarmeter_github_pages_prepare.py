@@ -88,7 +88,7 @@ def read_remote_public_files(base_url: str = PUBLIC_BASE_URL) -> dict[str, str]:
     payload = {}
     for name in PUBLIC_FILES:
         url = f"{base_url.rstrip('/')}/{name}"
-        request = urllib.request.Request(url, headers={'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})
+        request = urllib.request.Request(url, headers={'User-Agent': 'polarmeter-publisher', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})
         with urllib.request.urlopen(request, timeout=20) as response:
             payload[name] = response.read().decode('utf-8')
     return payload
