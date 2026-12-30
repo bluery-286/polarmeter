@@ -1,0 +1,70 @@
+name: PolarMeter Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: polarmeter-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-slim
+    timeout-minutes: 14
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run every contract that guards a publish
+        run: |
+          set -euo pipefail
+          python3 tools/polarmeter_security_contract.py
+          python3 tools/polarmeter_security_contract.py --public-dir ./github-pages-site
+          python3 tools/polarmeter_provider_change_smoke.py
+          PYTHONPATH=tools python3 tools/polarmeter_change_basis_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_macro_release_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_macro_preview_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_tone_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_fact_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_pages_strict_failure_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_pages_publishability_diagnostics_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_source_diagnostics_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_temperature_score_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_temperature_v3_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_thermo_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_morning_forecast_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_forecast_honesty_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_evening_brief_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_week_outlook_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_coach_brief_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_move_cause_contract.py
+          PYTHONPATH=tools python3 tools/market_news_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_kr_holiday_guard_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_push_outbox_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_event_coverage_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_source_event_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_issue_cluster_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_selection_quality_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_selection_caps_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_day_regression_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_qa_20261121_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_p1_20261121_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_p1_20261122_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_live_big_move_20261201_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_monthly_tally_20261201_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_codex_review_20261201_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_codex_review_20261203_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_big_move_20261124_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_worker_error_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_data_history_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_partial_degrade_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_news_official_release_contract.py
+          PYTHONPATH=tools python3 tools/polarmeter_algo_review_20261212_contract.py
+          PYTHONPATH=tools python3 tools/verified_releases_title_contract.py
+          PYTHONPATH=tools python3 tools/site_export_contract.py

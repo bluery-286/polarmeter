@@ -63,12 +63,11 @@ jobs:
         (github.event.schedule == '7 * * * 1-5' || github.event.schedule == '17 * * * 0,6')))
     continue-on-error: ${{ github.event_name == 'schedule' || !inputs.links_only }}
     timeout-minutes: 8
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
       - name: Prepare official links, five BIS series, CPI calculation and nominal Treasury CMT
         env:
           LINKS_ONLY: ${{ inputs.links_only && 'yes' || 'no' }}
@@ -117,6 +116,7 @@ jobs:
           echo 'ready=yes' >> "$GITHUB_OUTPUT"
         id: prepared
       - name: Advance only official-links.json from the existing Pages tip
+        id: advanced
         if: steps.prepared.outputs.ready == 'yes'
         run: |
           set -euo pipefail
@@ -145,11 +145,23 @@ jobs:
           commit=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -p "$previous" -m "Refresh official links only")
           echo "Links revision=$commit"
           git push origin "$commit:refs/heads/gh-pages"
+          echo 'pushed=yes' >> "$GITHUB_OUTPUT"
+      - name: Deploy the public site to Cloudflare
+        if: steps.advanced.outputs.pushed == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: bash tools/site_deploy.sh
   build:
     outputs:
       proof: ${{ steps.published.outputs.proof }}
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.links_only)
-    runs-on: ubuntu-latest
+    # One core is enough (measured 2026-12-30) and costs a third of ubuntu-latest once the repository is private.
+    runs-on: ubuntu-slim
+    timeout-minutes: 14
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - name: Decide whether cache build is needed
         id: cache_guard
@@ -246,10 +258,6 @@ jobs:
           PY
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.cache_guard.outputs.should_build == 'true'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: steps.cache_guard.outputs.should_build == 'true'
-        with:
-          python-version: '3.12'
       - name: Fetch data history
         # Plan S3: scores, forecast ledgers and news cards live on the orphan branch data-history
         # (append-only). The worker restores a ledger block from it when the previous public
@@ -284,46 +292,7 @@ jobs:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
         run: |
           python3 tools/polarmeter_security_contract.py
-          python3 tools/polarmeter_provider_change_smoke.py
-          PYTHONPATH=tools python3 tools/polarmeter_change_basis_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_macro_release_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_macro_preview_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_tone_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_fact_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_pages_strict_failure_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_pages_publishability_diagnostics_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_source_diagnostics_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_temperature_score_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_temperature_v3_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_thermo_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_morning_forecast_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_forecast_honesty_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_evening_brief_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_week_outlook_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_coach_brief_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_move_cause_contract.py
-          PYTHONPATH=tools python3 tools/market_news_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_kr_holiday_guard_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_push_outbox_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_event_coverage_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_source_event_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_issue_cluster_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_selection_quality_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_selection_caps_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_day_regression_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_qa_20261121_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_p1_20261121_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_p1_20261122_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_live_big_move_20261201_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_monthly_tally_20261201_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_codex_review_20261201_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_codex_review_20261203_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_big_move_20261124_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_worker_error_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_data_history_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_partial_degrade_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_news_official_release_contract.py
-          PYTHONPATH=tools python3 tools/polarmeter_algo_review_20261212_contract.py
+          # The other contracts run on every pull request and merge (polarmeter-checks.yml): this code cannot change in between.
           python3 tools/polarmeter_github_pages_prepare.py \
             --output "$RUNNER_TEMP/polarmeter-site" \
             --news-shortfall-retries 1 \
@@ -354,12 +323,7 @@ jobs:
           fi
           python3 tools/polarmeter_security_contract.py --public-dir "$RUNNER_TEMP/polarmeter-site"
           python3 tools/polarmeter_github_pages_smoke.py --prepared-site "$RUNNER_TEMP/polarmeter-site"
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: steps.cache_guard.outputs.should_build == 'true'
-        with:
-          path: ${{ runner.temp }}/polarmeter-site
       - name: Record data history
-        # Runs before the Pages publish because that step empties this checkout (tools included).
         if: steps.cache_guard.outputs.should_build == 'true'
         id: data_history
         continue-on-error: true
@@ -384,18 +348,19 @@ jobs:
         if: steps.cache_guard.outputs.should_build == 'true'
         run: |
           set -euo pipefail
-          git checkout --orphan polarmeter-pages-publish
-          git rm -rf .
-          cp -R "$RUNNER_TEMP/polarmeter-site/." .
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Update PolarMeter cache ${GITHUB_RUN_ID}"
+          # Commit exactly the prepared folder. (Until 2026-12-30 this used the checkout, which also published
+          # tools/__pycache__ and testflight/.)
           previous=$(cat "$RUNNER_TEMP/market-pages-base")
-          git diff --quiet "$previous" HEAD -- official-links.json
+          export GIT_INDEX_FILE="$RUNNER_TEMP/pages.index"
+          rm -f "$GIT_INDEX_FILE"
+          git --git-dir="$PWD/.git" --work-tree="$RUNNER_TEMP/polarmeter-site" -C "$RUNNER_TEMP/polarmeter-site" add -A -f .
+          tree=$(git write-tree)
+          test -z "$(git ls-tree -r --name-only "$tree" | grep -E '\.pyc?$|^tools/|^testflight/' || true)"
+          commit=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m "Update PolarMeter cache ${GITHUB_RUN_ID}")
+          git diff --quiet "$previous" "$commit" -- official-links.json
           git fetch --no-tags --depth=1 origin refs/heads/gh-pages
           test "$(git rev-parse FETCH_HEAD)" = "$previous"
-          git push --force-with-lease="refs/heads/gh-pages:$previous" origin HEAD:refs/heads/gh-pages
+          git push --force-with-lease="refs/heads/gh-pages:$previous" origin "$commit:refs/heads/gh-pages"
       - name: Push data history
         # Fast-forward only (never --force). On a rejected or failed push, fetch the branch again,
         # record this snapshot on top of it and retry, so a slot row is not lost when the next run
@@ -422,6 +387,13 @@ jobs:
               commit -q -m "Record PolarMeter data ${GITHUB_RUN_ID} (retry ${attempt})"
           done
           echo "::warning::data-history push failed after retries; this snapshot's rows were not recorded"
+      - name: Deploy the public site to Cloudflare
+        if: steps.cache_guard.outputs.should_build == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: bash tools/site_deploy.sh
       - name: Verify public cache publish without retry noise
         id: published
         if: steps.cache_guard.outputs.should_build == 'true'
