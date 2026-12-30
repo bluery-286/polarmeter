@@ -63,7 +63,7 @@ def age_minutes(value: Any, now: datetime) -> float | None:
 
 def fetch_json(base_url: str, name: str) -> dict[str, Any]:
     url = f"{base_url.rstrip('/')}/{name}"
-    request = urllib.request.Request(url, headers={'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'polarmeter-publisher', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})
     with urllib.request.urlopen(request, timeout=20) as response:
         status = getattr(response, 'status', None) or 200
         if status != 200:

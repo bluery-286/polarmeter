@@ -22,7 +22,7 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from polarmeter_market_calendar import KR_CALENDAR_YEARS, KST_ZONE, kr_market_closed_reason, market_session_context
 from polarmeter_last_close_policy import MAX_STALE_SIGNAL_AGE_HOURS, valid_last_close, session_close_reference
@@ -657,7 +657,8 @@ def load_previous_public_snapshot(path: Path | None, public_dir: Path | None, sn
             return payload
     if previous_url:
         try:
-            with urlopen(previous_url, timeout=4) as response:
+            # Cloudflare refuses the default Python-urllib name with 403, so every read of our site names itself.
+            with urlopen(Request(previous_url, headers={'User-Agent': 'polarmeter-publisher'}), timeout=4) as response:
                 if getattr(response, 'status', 200) >= 400:
                     raise RuntimeError(f'previous public snapshot HTTP {getattr(response, "status", 0)}')
                 payload = json.loads(response.read().decode('utf-8'))
