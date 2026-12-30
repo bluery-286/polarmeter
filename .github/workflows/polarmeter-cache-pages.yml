@@ -213,7 +213,7 @@ jobs:
               try:
                   request = urllib.request.Request(
                       os.environ['CACHE_SNAPSHOT_URL'],
-                      headers={'Cache-Control': 'no-cache', 'Pragma': 'no-cache'},
+                      headers={'User-Agent': 'polarmeter-publisher', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'},
                   )
                   with urllib.request.urlopen(request, timeout=20) as response:
                       snapshot = json.loads(response.read().decode('utf-8'))
@@ -237,7 +237,7 @@ jobs:
           elif event_name != 'workflow_dispatch':
               url = os.environ['CACHE_MANIFEST_URL']
               try:
-                  request = urllib.request.Request(url, headers={'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})
+                  request = urllib.request.Request(url, headers={'User-Agent': 'polarmeter-publisher', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})
                   with urllib.request.urlopen(request, timeout=20) as response:
                       manifest = json.loads(response.read().decode('utf-8'))
                   next_refresh = datetime.fromisoformat(str(manifest['nextRefreshAt']).replace('Z', '+00:00')).astimezone(timezone.utc)
@@ -446,7 +446,7 @@ jobs:
               url = f'{public_url}?run={run_id}&attempt={attempt}&poll={poll}&t={cache_bust}'
               request = urllib.request.Request(
                   url,
-                  headers={'Cache-Control': 'no-cache', 'Pragma': 'no-cache'},
+                  headers={'User-Agent': 'polarmeter-publisher', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'},
               )
               with urllib.request.urlopen(request, timeout=20) as response:
                   body = response.read()
