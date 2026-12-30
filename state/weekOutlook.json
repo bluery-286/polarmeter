@@ -1,14 +1,14 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-30T12:16:40Z",
+ "generatedAt": "2026-12-30T15:16:35Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-30",
    "close": {
     "basis": "sp_futures_since_kr_close",
     "call": "none",
-    "futuresPct": -0.08,
-    "hitPct": 59.3,
+    "futuresPct": -0.21,
+    "hitPct": 56.5,
     "lean": "down",
     "sampleDays": 443,
     "tier": "none"
@@ -16,9 +16,9 @@
    "days": [
     {
      "closed": false,
-     "conePct": 4.35,
+     "conePct": 4.06,
      "date": "2027-01-04",
-     "rangePct": 2.54,
+     "rangePct": 2.37,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 1.77,
@@ -29,9 +29,9 @@
     },
     {
      "closed": false,
-     "conePct": 6.28,
+     "conePct": 5.89,
      "date": "2027-01-05",
-     "rangePct": 2.64,
+     "rangePct": 2.49,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.76,
@@ -42,9 +42,9 @@
     },
     {
      "closed": false,
-     "conePct": 8.08,
+     "conePct": 7.67,
      "date": "2027-01-06",
-     "rangePct": 2.96,
+     "rangePct": 2.86,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
@@ -55,9 +55,9 @@
     },
     {
      "closed": false,
-     "conePct": 9.67,
+     "conePct": 9.24,
      "date": "2027-01-07",
-     "rangePct": 3.09,
+     "rangePct": 3.0,
      "sessionsAhead": 3,
      "stageRecord": {
       "meanAbsPct": 1.72,
@@ -68,9 +68,9 @@
     },
     {
      "closed": false,
-     "conePct": 11.24,
+     "conePct": 10.81,
      "date": "2027-01-08",
-     "rangePct": 3.35,
+     "rangePct": 3.28,
      "sessionsAhead": 4,
      "stageRecord": {
       "meanAbsPct": 1.7,
@@ -92,9 +92,9 @@
      "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-30T12:16:40Z",
+   "issuedAt": "2026-12-30T15:16:35Z",
    "open": null,
-   "slot": "2110",
+   "slot": "0010",
    "target": "2027-01-04"
   },
   "us": {
@@ -2730,6 +2730,14 @@
       "open": null,
       "rangePct": 2.54,
       "slot": "2110",
+      "stage": 4
+     },
+     {
+      "at": "2026-12-30T15:16:35Z",
+      "close": "none",
+      "open": null,
+      "rangePct": 2.37,
+      "slot": "0010",
       "stage": 4
      }
     ],
