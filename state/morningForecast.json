@@ -27,7 +27,7 @@
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-30T15:30:19Z",
+ "generatedAt": "2026-12-30T22:16:20Z",
  "ledger": [
   {
    "actual": {
@@ -2414,7 +2414,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-31T21:45:00Z",
- "phase": "us_open",
+ "phase": "pre_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
@@ -2518,17 +2518,20 @@
   "EWY": {
    "2026-12-24": 126.69,
    "2026-12-28": 124.96,
-   "2026-12-29": 124.86
+   "2026-12-29": 124.86,
+   "2026-12-30": 123.73
   },
   "SOXX": {
    "2026-12-24": 141.76,
    "2026-12-28": 142.61,
-   "2026-12-29": 139.97
+   "2026-12-29": 139.97,
+   "2026-12-30": 137.82
   },
   "SPY": {
    "2026-12-24": 740.23,
    "2026-12-28": 738.58,
-   "2026-12-29": 736.27
+   "2026-12-29": 736.27,
+   "2026-12-30": 729.61
   }
  },
  "waitReason": null

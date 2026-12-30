@@ -1,24 +1,24 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-30T21:31:30Z",
+ "generatedAt": "2026-12-30T22:16:20Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-30",
    "close": {
     "basis": "sp_futures_since_kr_close",
-    "call": "none",
-    "futuresPct": -0.21,
-    "hitPct": 56.5,
+    "call": "down",
+    "futuresPct": -1.11,
+    "hitPct": 84.5,
     "lean": "down",
-    "sampleDays": 443,
-    "tier": "none"
+    "sampleDays": 578,
+    "tier": "clear"
    },
    "days": [
     {
      "closed": false,
-     "conePct": 4.06,
+     "conePct": 4.14,
      "date": "2027-01-04",
-     "rangePct": 2.37,
+     "rangePct": 2.41,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 1.77,
@@ -29,9 +29,9 @@
     },
     {
      "closed": false,
-     "conePct": 5.89,
+     "conePct": 5.99,
      "date": "2027-01-05",
-     "rangePct": 2.49,
+     "rangePct": 2.53,
      "sessionsAhead": 1,
      "stageRecord": {
       "meanAbsPct": 1.76,
@@ -42,9 +42,9 @@
     },
     {
      "closed": false,
-     "conePct": 7.67,
+     "conePct": 7.79,
      "date": "2027-01-06",
-     "rangePct": 2.86,
+     "rangePct": 2.9,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
@@ -55,9 +55,9 @@
     },
     {
      "closed": false,
-     "conePct": 9.24,
+     "conePct": 9.36,
      "date": "2027-01-07",
-     "rangePct": 3.0,
+     "rangePct": 3.02,
      "sessionsAhead": 3,
      "stageRecord": {
       "meanAbsPct": 1.72,
@@ -68,9 +68,9 @@
     },
     {
      "closed": false,
-     "conePct": 10.81,
+     "conePct": 10.93,
      "date": "2027-01-08",
-     "rangePct": 3.28,
+     "rangePct": 3.29,
      "sessionsAhead": 4,
      "stageRecord": {
       "meanAbsPct": 1.7,
@@ -92,9 +92,9 @@
      "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-30T15:16:35Z",
+   "issuedAt": "2026-12-30T22:16:20Z",
    "open": null,
-   "slot": "0010",
+   "slot": "after_us",
    "target": "2027-01-04"
   },
   "us": {
@@ -315,15 +315,6 @@
    }
   },
   "revisions": [
-   {
-    "at": "2026-12-09T00:31:13Z",
-    "date": "2026-12-09",
-    "from": "none",
-    "kind": "close",
-    "market": "kr",
-    "slot": "0905",
-    "to": "down:clear"
-   },
    {
     "at": "2026-12-09T15:17:07Z",
     "date": "2026-12-10",
@@ -674,6 +665,15 @@
     "market": "kr",
     "slot": "0905",
     "to": "down:lean"
+   },
+   {
+    "at": "2026-12-30T22:16:20Z",
+    "date": "2027-01-04",
+    "from": "none",
+    "kind": "close",
+    "market": "kr",
+    "slot": "after_us",
+    "to": "down:clear"
    }
   ],
   "rows": [
@@ -2730,6 +2730,14 @@
       "open": null,
       "rangePct": 2.37,
       "slot": "0010",
+      "stage": 4
+     },
+     {
+      "at": "2026-12-30T22:16:20Z",
+      "close": "down:clear",
+      "open": null,
+      "rangePct": 2.41,
+      "slot": "after_us",
       "stage": 4
      }
     ],
