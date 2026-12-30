@@ -33,7 +33,8 @@ def main() -> None:
     check("'12,27,42,57 0-6 * * 1-5'" in guard and "'12,27,42,57 13-20 * * 1-5'" in guard, 'both quarter-hour crons')
     check('threshold = 5.0' in guard, 'big-move checks use the 5-minute lead')
     check("MIN_MINUTES_BEFORE_NEXT_REFRESH: '15'" in workflow, 'other schedules keep the 15-minute lead')
-    check('polarmeter_codex_review_20261203_contract.py' in workflow, 'this contract runs in CI')
+    checks = open('.github/workflows/polarmeter-checks.yml', encoding='utf-8').read()
+    check('polarmeter_codex_review_20261203_contract.py' in checks, 'this contract runs in CI')
     print('ok codex review 2026-12-03')
 
 
