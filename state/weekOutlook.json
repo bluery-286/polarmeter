@@ -1,94 +1,93 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-30T00:31:47Z",
+ "generatedAt": "2026-12-30T06:50:01Z",
  "markets": {
   "kr": {
-   "basisSession": "2026-12-29",
-   "close": {
-    "basis": "actual_open",
-    "call": "down",
-    "hitPct": 90.2,
-    "lean": "down",
-    "sampleDays": 3620,
-    "tier": "clear"
-   },
+   "basisSession": "2026-12-30",
+   "close": null,
    "days": [
     {
      "closed": false,
-     "conePct": 5.07,
-     "date": "2026-12-30",
-     "rangePct": 2.73,
+     "conePct": 4.34,
+     "date": "2027-01-04",
+     "rangePct": 2.53,
      "sessionsAhead": 0,
      "stageRecord": {
-      "meanAbsPct": 1.82,
-      "over2Pct": 30.5
-     },
-     "swingStage": 4,
-     "weekday": 2
-    },
-    {
-     "closed": true,
-     "closedReason": "한국장 휴장(연말 휴장)",
-     "date": "2026-12-31",
-     "weekday": 3
-    },
-    {
-     "closed": true,
-     "closedReason": "한국장 휴장(신정)",
-     "date": "2027-01-01",
-     "weekday": 4
-    },
-    {
-     "closed": true,
-     "closedReason": "한국장 주말 휴장",
-     "date": "2027-01-02",
-     "weekday": 5
-    },
-    {
-     "closed": true,
-     "closedReason": "한국장 주말 휴장",
-     "date": "2027-01-03",
-     "weekday": 6
-    },
-    {
-     "closed": false,
-     "conePct": 7.05,
-     "date": "2027-01-04",
-     "rangePct": 2.86,
-     "sessionsAhead": 1,
-     "stageRecord": {
-      "meanAbsPct": 1.76,
-      "over2Pct": 28.4
+      "meanAbsPct": 1.77,
+      "over2Pct": 29.1
      },
      "swingStage": 4,
      "weekday": 0
     },
     {
      "closed": false,
-     "conePct": 8.87,
+     "conePct": 6.27,
      "date": "2027-01-05",
-     "rangePct": 3.13,
+     "rangePct": 2.64,
+     "sessionsAhead": 1,
+     "stageRecord": {
+      "meanAbsPct": 1.76,
+      "over2Pct": 28.4
+     },
+     "swingStage": 4,
+     "weekday": 1
+    },
+    {
+     "closed": false,
+     "conePct": 8.07,
+     "date": "2027-01-06",
+     "rangePct": 2.96,
      "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 1.74,
       "over2Pct": 27.8
      },
      "swingStage": 4,
-     "weekday": 1
+     "weekday": 2
+    },
+    {
+     "closed": false,
+     "conePct": 9.66,
+     "date": "2027-01-07",
+     "rangePct": 3.09,
+     "sessionsAhead": 3,
+     "stageRecord": {
+      "meanAbsPct": 1.72,
+      "over2Pct": 27.2
+     },
+     "swingStage": 4,
+     "weekday": 3
+    },
+    {
+     "closed": false,
+     "conePct": 11.23,
+     "date": "2027-01-08",
+     "rangePct": 3.35,
+     "sessionsAhead": 4,
+     "stageRecord": {
+      "meanAbsPct": 1.7,
+      "over2Pct": 26.8
+     },
+     "swingStage": 4,
+     "weekday": 4
+    },
+    {
+     "closed": true,
+     "closedReason": "한국장 주말 휴장",
+     "date": "2027-01-09",
+     "weekday": 5
+    },
+    {
+     "closed": true,
+     "closedReason": "한국장 주말 휴장",
+     "date": "2027-01-10",
+     "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-30T00:31:47Z",
-   "open": {
-    "actualPct": -1.49,
-    "basis": "us_session",
-    "call": "down",
-    "hitPct": 86.2,
-    "lean": "down",
-    "sampleDays": 2620,
-    "tier": "lean"
-   },
-   "slot": "0905",
-   "target": "2026-12-30"
+   "issuedAt": "2026-12-30T06:50:01Z",
+   "open": null,
+   "slot": "close",
+   "target": "2027-01-04"
   },
   "us": {
    "basisSession": "2026-12-29",
@@ -277,10 +276,10 @@
  },
  "regime": {
   "kr": {
-   "recentPct": 1.52,
+   "recentPct": 1.31,
    "state": "calmer",
-   "through": "2026-12-29",
-   "usualPct": 2.7
+   "through": "2026-12-30",
+   "usualPct": 2.49
   },
   "us": {
    "recentPct": 0.49,
@@ -294,9 +293,11 @@
  "track": {
   "dayLog": {
    "kr": {
-    "2026-12-30": 4,
     "2027-01-04": 4,
-    "2027-01-05": 4
+    "2027-01-05": 4,
+    "2027-01-06": 4,
+    "2027-01-07": 4,
+    "2027-01-08": 4
    },
    "us": {
     "2026-12-30": 2,
@@ -2673,6 +2674,21 @@
     ],
     "market": "us",
     "target": "2026-12-30"
+   },
+   {
+    "actual": null,
+    "issues": [
+     {
+      "at": "2026-12-30T06:50:01Z",
+      "close": null,
+      "open": null,
+      "rangePct": 2.53,
+      "slot": "close",
+      "stage": 4
+     }
+    ],
+    "market": "kr",
+    "target": "2027-01-04"
    }
   ],
   "since": "2026-11-27",
