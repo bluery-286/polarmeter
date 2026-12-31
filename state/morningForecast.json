@@ -11,23 +11,24 @@
    },
    "title": {
     "en": "Korea market closed today (holiday)",
-    "ko": "오늘 한국장은 연말 휴장 휴장이라 쉬어요"
+    "ko": "오늘 한국장은 신정 휴장이라 쉬어요"
    }
   },
+  "inputs": null,
   "issuedAt": null,
   "noForecastReason": "kr_holiday",
   "origin": "live",
   "predicted": null,
   "result": null,
   "state": "no_forecast",
-  "targetSession": "2026-12-31",
+  "targetSession": "2027-01-01",
   "usSessions": []
  },
  "disclaimer": {
   "en": "Past record only; it does not guarantee future results. This is not investment advice.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 투자 권유가 아닙니다."
  },
- "generatedAt": "2026-12-30T22:16:20Z",
+ "generatedAt": "2026-12-31T15:16:49Z",
  "ledger": [
   {
    "actual": {
@@ -2414,7 +2415,7 @@
  ],
  "modelVersion": "kospi-overnight-v1",
  "nextIssueAt": "2026-12-31T21:45:00Z",
- "phase": "pre_open",
+ "phase": "us_open",
  "schemaVersion": "polarmeter-morning-forecast-v1",
  "scorecard": {
   "backtest": {
