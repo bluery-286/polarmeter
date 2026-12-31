@@ -1,6 +1,6 @@
 {
  "disclaimer": "과거 기록으로 계산한 예보이며 결과를 보장하지 않습니다. 투자 권유가 아닙니다.",
- "generatedAt": "2026-12-31T12:17:04Z",
+ "generatedAt": "2026-12-31T21:03:26Z",
  "markets": {
   "kr": {
    "basisSession": "2026-12-30",
@@ -98,69 +98,30 @@
    "target": "2027-01-04"
   },
   "us": {
-   "basisSession": "2026-12-30",
-   "close": {
-    "basis": "sp_futures_since_us_close",
-    "call": "down",
-    "futuresPct": -0.39,
-    "hitPct": 70.3,
-    "lean": "down",
-    "sampleDays": 598,
-    "tier": "lean"
-   },
+   "basisSession": "2026-12-31",
+   "close": null,
    "days": [
     {
      "closed": false,
-     "conePct": 1.1,
-     "date": "2026-12-31",
-     "rangePct": 0.87,
+     "conePct": 1.25,
+     "date": "2027-01-04",
+     "rangePct": 0.99,
      "sessionsAhead": 0,
      "stageRecord": {
       "meanAbsPct": 0.54,
       "over2Pct": 1.5
      },
      "swingStage": 2,
-     "weekday": 3
-    },
-    {
-     "closed": true,
-     "closedReason": "미국장 휴장(New Year's Day)",
-     "date": "2027-01-01",
-     "weekday": 4
-    },
-    {
-     "closed": true,
-     "closedReason": "미국장 주말 휴장",
-     "date": "2027-01-02",
-     "weekday": 5
-    },
-    {
-     "closed": true,
-     "closedReason": "미국장 주말 휴장",
-     "date": "2027-01-03",
-     "weekday": 6
-    },
-    {
-     "closed": false,
-     "conePct": 1.57,
-     "date": "2027-01-04",
-     "rangePct": 0.88,
-     "sessionsAhead": 1,
-     "stageRecord": {
-      "meanAbsPct": 0.54,
-      "over2Pct": 1.8
-     },
-     "swingStage": 2,
      "weekday": 0
     },
     {
      "closed": false,
-     "conePct": 1.94,
+     "conePct": 1.77,
      "date": "2027-01-05",
-     "rangePct": 0.91,
-     "sessionsAhead": 2,
+     "rangePct": 1.0,
+     "sessionsAhead": 1,
      "stageRecord": {
-      "meanAbsPct": 0.55,
+      "meanAbsPct": 0.54,
       "over2Pct": 1.8
      },
      "swingStage": 2,
@@ -168,22 +129,60 @@
     },
     {
      "closed": false,
-     "conePct": 2.26,
+     "conePct": 2.19,
      "date": "2027-01-06",
-     "rangePct": 0.92,
-     "sessionsAhead": 3,
+     "rangePct": 1.02,
+     "sessionsAhead": 2,
      "stageRecord": {
       "meanAbsPct": 0.55,
       "over2Pct": 1.8
      },
      "swingStage": 2,
      "weekday": 2
+    },
+    {
+     "closed": false,
+     "conePct": 2.54,
+     "date": "2027-01-07",
+     "rangePct": 1.02,
+     "sessionsAhead": 3,
+     "stageRecord": {
+      "meanAbsPct": 0.55,
+      "over2Pct": 1.8
+     },
+     "swingStage": 2,
+     "weekday": 3
+    },
+    {
+     "closed": false,
+     "conePct": 2.84,
+     "date": "2027-01-08",
+     "rangePct": 1.01,
+     "sessionsAhead": 4,
+     "stageRecord": {
+      "meanAbsPct": 0.56,
+      "over2Pct": 2.6
+     },
+     "swingStage": 2,
+     "weekday": 4
+    },
+    {
+     "closed": true,
+     "closedReason": "미국장 주말 휴장",
+     "date": "2027-01-09",
+     "weekday": 5
+    },
+    {
+     "closed": true,
+     "closedReason": "미국장 주말 휴장",
+     "date": "2027-01-10",
+     "weekday": 6
     }
    ],
-   "issuedAt": "2026-12-31T12:17:04Z",
+   "issuedAt": "2026-12-31T21:03:26Z",
    "open": null,
-   "slot": "2110",
-   "target": "2026-12-31"
+   "slot": "close",
+   "target": "2027-01-04"
   }
  },
  "modelVersion": "week-outlook-v1",
@@ -298,10 +297,10 @@
    "usualPct": 2.49
   },
   "us": {
-   "recentPct": 0.58,
+   "recentPct": 0.59,
    "state": "calmer",
-   "through": "2026-12-30",
-   "usualPct": 0.97
+   "through": "2026-12-31",
+   "usualPct": 0.99
   }
  },
  "schemaVersion": "polarmeter-week-outlook-v1",
@@ -316,10 +315,11 @@
     "2027-01-08": 4
    },
    "us": {
-    "2026-12-31": 2,
     "2027-01-04": 2,
     "2027-01-05": 2,
-    "2027-01-06": 2
+    "2027-01-06": 2,
+    "2027-01-07": 2,
+    "2027-01-08": 2
    }
   },
   "revisions": [
@@ -2782,6 +2782,21 @@
     ],
     "market": "us",
     "target": "2026-12-31"
+   },
+   {
+    "actual": null,
+    "issues": [
+     {
+      "at": "2026-12-31T21:03:26Z",
+      "close": null,
+      "open": null,
+      "rangePct": 0.99,
+      "slot": "close",
+      "stage": 2
+     }
+    ],
+    "market": "us",
+    "target": "2027-01-04"
    }
   ],
   "since": "2026-11-27",
