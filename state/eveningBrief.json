@@ -1,64 +1,33 @@
 {
  "current": {
-  "actual": {
-   "afterOpenPct": -0.67,
-   "closePct": -0.9,
-   "source": "yahoo_gspc"
-  },
-  "call": "down",
+  "actual": null,
+  "call": null,
   "copy": {
-   "caveat": {
-    "en": "After the open it is about a coin flip (56%). Not a signal to chase.",
-    "ko": "다만 장이 열린 뒤 더 내릴지는 반반이에요(56%). 따라 사거나 팔라는 신호가 아니에요."
-   },
    "events": [],
-   "hold": {
-    "en": "Of 116 days with futures this far behind, 78 still closed below the previous close (20 flat).",
-    "ko": "선물이 이만큼 밀린 날 116번 중 78번은 그 마이너스가 마감까지 남았어요 (보합 20번)."
-   },
-   "kospi": {
-    "en": "Overnight chips and Korea ETF moves feed tomorrow's 8:05 morning forecast.",
-    "ko": "밤사이 반도체와 한국 관련 ETF 흐름은 내일 아침 8:05 꽁치 예보에 이어서 반영돼요."
-   },
-   "result": {
-    "en": "S&P 500 closed −0.90% · start held",
-    "ko": "S&P 500 −0.90% 마감 · 출발 방향을 지켰어요"
-   },
-   "start": {
-    "en": "S&P futures −0.39% · Nasdaq futures −0.47% (21:17 KST, vs previous close)",
-    "ko": "S&P 선물 −0.39% · 나스닥 선물 −0.47% (21:17 기준, 전날 마감 대비)"
+   "note": {
+    "en": "The next evening brief comes Mon Jan 4, 21:00 KST.",
+    "ko": "다음 저녁 브리핑은 1월 4일(월) 밤 9시에 나와요."
    },
    "title": {
-    "en": "US tonight: starting weak",
-    "ko": "오늘 밤 미국장, 약세 출발 구간이에요"
+    "en": "US market closed (New Year's Day)",
+    "ko": "미국장은 새해 첫날 휴장이라 쉬어요"
    }
   },
-  "inputs": {
-   "esPct": -0.39,
-   "nqPct": -0.47
-  },
-  "issuedAt": "2026-12-31T12:17:04Z",
+  "inputs": null,
+  "issuedAt": "2027-01-01T12:00:00Z",
   "origin": "live",
-  "outcome": "held",
-  "prevSession": "2026-12-30",
-  "restReason": null,
-  "state": "scored",
-  "stats": {
-   "afterOpenSameShare": 0.555,
-   "band": "0.3-0.5",
-   "days": 116,
-   "flat": 20,
-   "flipped": 18,
-   "held": 78,
-   "period": "2024-06 ~ 2026-11"
-  },
-  "targetSession": "2026-12-31"
+  "outcome": null,
+  "prevSession": "2026-12-31",
+  "restReason": "us_holiday",
+  "state": "rest",
+  "stats": null,
+  "targetSession": "2027-01-01"
  },
  "disclaimer": {
   "en": "Past record only; it does not promise future results. Not a trading recommendation.",
   "ko": "과거 기록이며 앞으로의 결과를 보장하지 않습니다. 매매 권유가 아닙니다."
  },
- "generatedAt": "2026-12-31T21:17:18Z",
+ "generatedAt": "2027-01-01T12:16:34Z",
  "ledger": [
   {
    "actual": {
@@ -1380,7 +1349,7 @@
  ],
  "modelVersion": "us-start-hold-v1",
  "nextIssueAt": "2027-01-04T12:00:00Z",
- "phase": "scored",
+ "phase": "evening",
  "schemaVersion": "polarmeter-evening-brief-v1",
  "scorecard": {
   "carried": {
