@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from polarmeter_http_retry import with_retry
+from polarmeter_http_retry import map_in_order, with_retry
 
 SECRETS_DIR = Path.home() / '.openclaw/secrets'
 
@@ -668,11 +668,9 @@ def yahoo_chart_probe() -> dict[str, Any]:
     (no second range call; never stitch single snapshot values into a fake chart).
     """
     provider = 'public-chart-delayed'
-    items: list[dict[str, Any]] = []
-    for signal in REQUIRED_SIGNALS:
-        symbol = signal.get('providerSymbol', {}).get('yahoo_chart')
-        if not symbol:
-            continue
+
+    def one(signal: dict[str, Any]) -> dict[str, Any]:
+        symbol = signal['providerSymbol']['yahoo_chart']
         source_id = f'{provider}:{symbol}'
         # Single 1y daily fetch serves both current fields and history series.
         url = f'https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol, safe="")}?range=1y&interval=1d'
@@ -737,7 +735,7 @@ def yahoo_chart_probe() -> dict[str, Any]:
                 provider_status='error',
                 reason=reason,
             )
-        items.append({
+        return {
             'key': signal['key'],
             'label': signal['label'],
             'symbol': symbol,
@@ -751,7 +749,9 @@ def yahoo_chart_probe() -> dict[str, Any]:
             'asOf': meta.get('regularMarketTime'),
             'reason': reason,
             'history': history,
-        })
+        }
+
+    items = map_in_order(one, [signal for signal in REQUIRED_SIGNALS if signal.get('providerSymbol', {}).get('yahoo_chart')])
     return {'provider': provider, 'status': summarize(items), 'items': items, 'message': 'Public delayed chart worker-side fetch (1y daily series); app receives normalized snapshot only'}
 
 

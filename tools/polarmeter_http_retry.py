@@ -11,9 +11,12 @@ from __future__ import annotations
 import socket
 import time
 import urllib.error
-from typing import Callable, TypeVar
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable, Iterable, TypeVar
 
 T = TypeVar('T')
+S = TypeVar('S')
+QUOTE_WORKERS = 4  # the same width market_news_price has used since it was added
 RETRY_DELAYS_SECONDS = (1.0, 3.0)
 RETRY_HTTP_CODES = {429, 500, 502, 503, 504}
 
@@ -37,3 +40,12 @@ def with_retry(call: Callable[[], T], delays: tuple[float, ...] = RETRY_DELAYS_S
                 raise
             sleep(delay)
     return call()
+
+
+def map_in_order(call: Callable[[S], T], items: Iterable[S], workers: int = QUOTE_WORKERS) -> list[T]:
+    """call(item) for every item, a few at a time; results keep the order of the items.
+
+    The same requests as a plain loop, only overlapping: the waiting was most of a publish run.
+    """
+    with ThreadPoolExecutor(workers) as pool:
+        return list(pool.map(call, items))

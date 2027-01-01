@@ -10,12 +10,15 @@ import copy
 import io
 import socket
 import sys
+import threading
+import time
 import urllib.error
 from contextlib import redirect_stderr
 
 import polarmeter_data_freshness_audit as audit_module
 import polarmeter_free_cache_worker as worker
-from polarmeter_http_retry import is_transient, with_retry
+import polarmeter_v3_inputs as v3_inputs
+from polarmeter_http_retry import QUOTE_WORKERS, is_transient, with_retry
 from polarmeter_signal_tiers import AUX_SIGNAL_KEYS, CORE_SIGNAL_KEYS, PARTIAL_STREAK_LIMIT
 
 GENERATED = '2026-11-10T03:00:00Z'  # Tuesday 12:00 KST: KR session open, US closed
@@ -145,6 +148,34 @@ try:
     raise AssertionError('should raise')
 except urllib.error.HTTPError:
     assert calls['n'] == 1, 'a 404 is not retried'
+
+# 8. Quotes are fetched a few at a time: same requests, same order, never more than the limit at once, one failure stays one failure.
+state = {'now': 0, 'peak': 0, 'urls': []}
+lock = threading.Lock()
+
+
+def chart(url: str) -> dict:
+    with lock:
+        state['now'] += 1
+        state['peak'] = max(state['peak'], state['now'])
+        state['urls'].append(url)
+        turn = len(state['urls'])
+    time.sleep(0.03 if turn % 4 == 1 else 0.005)   # the first of each group answers last
+    with lock:
+        state['now'] -= 1
+    if '/C?' in url:
+        raise TimeoutError
+    price = float(ord(url.split('/chart/')[1][0]))
+    return {'chart': {'result': [{'meta': {'exchangeTimezoneName': 'America/New_York', 'symbol': 'x'}, 'timestamp': [1798727400],
+                                  'indicators': {'quote': [{'close': [price]}]}}]}}
+
+
+names = tuple('ABCDEFGHIJKL')
+series, failed = v3_inputs.fetch_daily_series(names, fetch=chart, pause=0)
+assert list(series) == [name for name in names if name != 'C'] and failed == ['C'], (list(series), failed)
+assert all(series[name].closes == [float(ord(name))] for name in series), 'each symbol keeps its own prices'
+assert sorted(state['urls']) == [v3_inputs.YAHOO_DAILY_URL.format(symbol=name) for name in names], 'one request per symbol'
+assert 1 < state['peak'] <= QUOTE_WORKERS, state['peak']
 
 print('polarmeter partial degrade contract passed')
 sys.exit(0)

@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import polarmeter_coach_brief as coach_brief
 import polarmeter_move_cause as move_cause
-from polarmeter_http_retry import with_retry
+from polarmeter_http_retry import map_in_order, with_retry
 import polarmeter_evening_brief as evening_brief
 import polarmeter_week_outlook as week_outlook
 import polarmeter_morning_forecast as morning_forecast
@@ -50,7 +50,7 @@ def fetch_json(url: str, timeout: int = 15) -> Any:
         request = urllib.request.Request(url, headers=REQUEST_HEADERS)
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode('utf-8'))
-    # One retry only: about 45 symbols are fetched in a row, so a dead endpoint must not add minutes.
+    # One retry only: about 45 symbols are fetched, so a dead endpoint must not add minutes.
     return with_retry(once, delays=(1.0,))
 
 
@@ -100,20 +100,17 @@ def series_from_chart(payload: dict[str, Any]) -> v3.Series | None:
 
 def fetch_daily_series(symbols: tuple[str, ...] = v3.SYMBOLS, fetch: Fetch = fetch_json,
                        pause: float = 0.15) -> tuple[dict[str, v3.Series], list[str]]:
-    series: dict[str, v3.Series] = {}
-    failed: list[str] = []
-    for symbol in symbols:
+    def one(symbol: str) -> v3.Series | None:
         try:
-            parsed = series_from_chart(fetch(YAHOO_DAILY_URL.format(symbol=urllib.parse.quote(symbol, safe=''))))
+            return series_from_chart(fetch(YAHOO_DAILY_URL.format(symbol=urllib.parse.quote(symbol, safe=''))))
         except Exception:  # pragma: no cover - network diagnostic
-            parsed = None
-        if parsed:
-            series[symbol] = parsed
-        else:
-            failed.append(symbol)
-        if pause:
-            time.sleep(pause)
-    return series, failed
+            return None
+        finally:
+            if pause:
+                time.sleep(pause)
+
+    parsed = list(zip(symbols, map_in_order(one, symbols)))
+    return {symbol: row for symbol, row in parsed if row}, [symbol for symbol, row in parsed if not row]
 
 
 def flow_row_settled(day: str, fetched_at: datetime) -> bool:
