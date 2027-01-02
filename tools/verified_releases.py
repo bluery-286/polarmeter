@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from html import unescape
 from http.client import HTTPException
 import re
+import time
 import unicodedata
 from urllib.error import URLError
 from urllib.request import Request, build_opener
@@ -36,7 +37,31 @@ TOPICS = {
 }
 DROP = re.compile(r'정정|재배포|재게시|행사|채용|안내|설명자료|시스템|서비스|방문|세미나|기념|\b(?:repost|republished|correction|corrected|webinar|workshop|roundup|recap|archive)\b',re.I)
 ERRORS = (OSError, HTTPException, ValueError, TypeError, OverflowError, ET.ParseError, IndexError)
+def transient(exc):
+    """The connection broke or the server was busy. A missing, moved or unreadable page is an answer, not an outage."""
+    from urllib.error import HTTPError
+    import ssl
+    if isinstance(exc, HTTPError):
+        return exc.code >= 500
+    cause = exc.reason if isinstance(exc, URLError) else exc
+    return isinstance(cause, (OSError, HTTPException)) and not isinstance(cause, ssl.SSLError)
+
 def download(url):
+    """One more try for a Korean statistics page: from GitHub the first request is often cut, the next one works."""
+    try:
+        return download_once(url)
+    except ERRORS as exc:
+        if not (re.fullmatch(EXTRA['MODS'][1], url) and transient(exc)):
+            raise
+    time.sleep(2)
+    return download_once(url)
+
+def decode(data):
+    # EIA declares ISO-8859-1 and uses it ("T\xfcrkiye"). Anything else must be UTF-8.
+    latin = re.match(rb'<\?xml[^>]{0,80}encoding=["\']iso-8859-1["\']', data, re.I)
+    return data.decode('iso-8859-1' if latin else 'utf-8-sig')
+
+def download_once(url):
     # Compare only endpoints already allowed by the feed and detail checks.
     from urllib.error import HTTPError
     import ssl
@@ -59,7 +84,7 @@ def download(url):
             if len(data) > 4_000_000:
                 note('oversize')
                 raise ValueError('oversize')
-            text = data.decode('utf-8-sig')
+            text = decode(data)
     except HTTPError as exc:
         exc.close()
         note('http-' + str(exc.code))
@@ -209,6 +234,7 @@ def evaluate_feed(src, snap, now, fetch, permitted=None, audit_overflow=False):
         accepted.append((first,url,title,day,tag,fields))
     seen=set()
     rows=[]
+    unread=[]
     for first,url,title,day,tag,fields in sorted(accepted,reverse=True):
         if src in EXTRA and (day,tag) in seen:
             stats['topicRepeat']+=1
@@ -219,8 +245,10 @@ def evaluate_feed(src, snap, now, fetch, permitted=None, audit_overflow=False):
         stats['attempts']+=1
         try:
             html=fetch(url)
-        except ERRORS:
+        except ERRORS as exc:
             stats['detailFailed']+=1
+            if transient(exc):
+                unread.append(url)
             continue
         try:
             ok=check_page(src,html,title,day,url,fields)
@@ -237,14 +265,16 @@ def evaluate_feed(src, snap, now, fetch, permitted=None, audit_overflow=False):
         rows.append({field:fields[field],'url':url,**({'topic':tag} if src in EXTRA else {}),
                      **title_metadata(src,title,tag)})
     stats['shown']=len(rows)
-    return rows,dict(stats)
+    return rows,dict(stats,**({'detailUnread':unread} if unread else {}))
 
 def retain_on_timeout(prior, links, audit, now):
     """Carry only a verified Pages batch. Never represent this as a fresh verification."""
     retained = set()
     for src in ('MODS', 'MOTIR'):
         batch = links['supplement'][src]
-        if batch != {'status':'failed', 'items':[]} or audit.get(src, {}).get('feedTimeout') is not True:
+        info = audit.get(src, {})
+        unread = info.get('detailUnread', ())
+        if batch != {'status':'failed', 'items':[]} or not (info.get('feedTimeout') is True or unread):
             continue
         old = prior['supplement'][src]
         if old.get('status') == 'failed' and old.get('items') == []:
@@ -275,12 +305,16 @@ def retain_on_timeout(prior, links, audit, now):
                     raise ValueError('bad cached release')
                 ids.add(match[1])
                 seen.add((date, tag))
+                if info.get('feedTimeout') is not True and url not in unread:
+                    continue   # the feed was read: a release it dropped or that failed its check stays out
                 if now - start <= v3.WINDOW:
                     keep.append(dict(url=url, topic=tag, releaseDate=date, **metadata))
         except (ValueError, TypeError, OverflowError, KeyError):
             continue
         if keep:
             batch['previous'] = dict(status='verified', collectedAt=stamp, items=keep)
+        elif info.get('feedTimeout') is not True:
+            continue   # nothing was carried over, so the caller still has to check for a loss
         retained.add(src)  # expired rows were deliberately dropped
     return retained
 

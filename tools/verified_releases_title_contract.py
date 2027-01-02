@@ -6,9 +6,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from html import escape
+from http.client import RemoteDisconnected
+import ssl
+from urllib.error import HTTPError, URLError
 import display_statistics as ds
 import links_slot
+import official_cards
 import official_news as v3
+import verified_releases as vr
 from verified_releases import collect, title_metadata, retain_on_timeout
 
 
@@ -80,20 +85,23 @@ def quiet_days_keep_the_job_moving():
     assert not links_slot.readable(doc(us='failed', others='failed')) and not links_slot.readable(doc(us='invalid', others='failed'))
 
     # The run after an empty file must start too; one that is already done for this slot must not.
-    def begin(prior):
+    def begin(prior, at=now):
         with TemporaryDirectory() as temp, patch.dict(os.environ, GITHUB_EVENT_NAME='schedule', LINKS_ONLY='no', RUNNER_TEMP=temp), \
                 patch.object(links_slot, 'head', return_value='base'), \
                 patch.object(links_slot, 'git', return_value=json.dumps(prior).encode()):
-            found = links_slot.begin(now)
+            found = links_slot.begin(at)
             assert Path(temp, 'links-base').read_text() == 'base'
             return found
     assert begin(doc()) == doc()
-    try:
-        begin(doc(at=now.isoformat()))
-    except SystemExit:
-        pass
-    else:
-        raise AssertionError('a slot that was already read must not run again')
+    # A fixed clock: the 18:00 UTC slot may be read twice, so the real time made this fail every night.
+    for hour in range(24):
+        at = datetime(2026,12,30,hour,30,tzinfo=timezone.utc)
+        try:
+            begin(doc(at=at.isoformat()), at)
+        except SystemExit:
+            assert hour != 18, 'the 18:00 UTC slot may be read again'
+        else:
+            assert hour == 18, 'a slot that was already read must not run again'
 
     # A release that is still shown must not be lost to an unreadable source; an expired one is not a loss.
     def release(hours):
@@ -110,6 +118,87 @@ def quiet_days_keep_the_job_moving():
     day = (now + timedelta(hours=9)).date()
     assert links_slot.live({'items':[{'releaseDate':day.isoformat()}]}, now)
     assert not links_slot.live({'items':[{'releaseDate':(day - timedelta(days=4)).isoformat()}]}, now)
+
+
+def broken_page_keeps_its_link():
+    # 2026-12-31: GitHub could not open one MODS page, and the whole links job stopped for hours.
+    now = datetime(2026,12,31,12,tzinfo=timezone.utc)
+    page = 'https://mods.go.kr/board.es?mid=a10301040200&act=view&bid=213&list_no={}'
+    titles = {1:'2026년 12월 소비자물가동향', 2:'2026년 11월 고용동향'}
+    feed = ('<rss><channel>' + ''.join('<item><title>%s</title><link>%s</link><pubDate>202612310800</pubDate></item>'
+            % (t, escape(page.format(n))) for n,t in titles.items()) + '</channel></rss>')
+    def row(n):
+        return {'url':page.format(n), 'topic':{1:'prices',2:'jobs'}[n], 'releaseDate':'2026-12-31',
+                **title_metadata('MODS', titles[n], {1:'prices',2:'jobs'}[n])}
+    def run(error, kept=(1,)):
+        def fetch(url):
+            if url == vr.EXTRA['MODS'][0]: return feed
+            if url == page.format(1): raise error
+            if url == page.format(2): return '<html>another page</html>'
+            raise OSError('down')
+        audit = {}
+        links = collect(fetch, lambda: now, audit)
+        assert links['supplement']['MODS'] == {'status':'failed','items':[]}, (links['supplement']['MODS'], audit)
+        prior = {'supplement': {'MODS':{'status':'verified','collectedAt':(now-timedelta(hours=1)).isoformat(),
+                                        'items':[row(n) for n in kept]}, 'MOTIR':{'status':'empty','items':[]}}}
+        found = retain_on_timeout(prior, links, audit, now)
+        return found, [r['url'] for r in links['supplement']['MODS'].get('previous', {}).get('items', [])]
+    for error in (RemoteDisconnected('cut'), TimeoutError(), URLError(ConnectionResetError()), HTTPError('u',503,'',{},None)):
+        assert run(error, (1,2)) == ({'MODS'}, [page.format(1)]), error   # page 2 was read and failed its check
+        assert run(error, (2,)) == (set(), []), error
+    for error in (HTTPError('u',404,'',{},None), ValueError('moved'), URLError(ssl.SSLCertVerificationError())):
+        assert run(error) == (set(), []), error
+
+    def tries(url, *outcomes):
+        left, calls = list(outcomes), []
+        def once(u):
+            calls.append(u)
+            found = left.pop(0)
+            if isinstance(found, Exception): raise found
+            return found
+        with patch.object(vr, 'download_once', once), patch.object(vr.time, 'sleep'):
+            try: return vr.download(url), len(calls)
+            except Exception as error: return type(error), len(calls)
+    mods = page.format(1)
+    assert tries(mods, RemoteDisconnected('cut'), 'page') == ('page', 2)
+    assert tries(mods, TimeoutError(), TimeoutError()) == (TimeoutError, 2)
+    assert tries(mods, HTTPError('u',404,'',{},None)) == (HTTPError, 1)
+    assert tries(vr.EXTRA['MODS'][0], TimeoutError()) == (TimeoutError, 1)
+
+
+def latin_feed_is_read():
+    latin = '<?xml version="1.0" encoding="ISO-8859-1" ?><rss>Türkiye</rss>'
+    assert 'Türkiye' in vr.decode(latin.encode('iso-8859-1'))
+    assert vr.decode('<?xml version="1.0" encoding="UTF-8"?><a>한국</a>'.encode('utf-8-sig')).endswith('<a>한국</a>')
+    try:
+        vr.decode('<?xml version="1.0"?><a>Türkiye</a>'.encode('iso-8859-1'))
+    except UnicodeDecodeError:
+        pass
+    else:
+        raise AssertionError('only a declared encoding may be used')
+
+
+def new_year_uses_last_years_yields():
+    # 2027-01-01: the address for 2027 was a 404 until its first business day, and no yield was shown.
+    ns = official_cards.NS
+    def feed(day):
+        return ('<feed xmlns="%s" xmlns:m="%s" xmlns:d="%s"><entry><content><m:properties><d:NEW_DATE>%sT00:00:00</d:NEW_DATE>'
+                '<d:BC_2YEAR>4.98</d:BC_2YEAR><d:BC_10YEAR>5.21</d:BC_10YEAR></m:properties></content></entry></feed>'
+                % (ns['a'], ns['m'], ns['d'], day))
+    def shown(at, code=404, new=None):
+        def read(url):
+            if url.endswith(str(at.year)):
+                if new: return feed(new)
+                raise HTTPError(url, code, '', {}, None)
+            assert url.endswith(str(at.year - 1)), url
+            return feed(str(at.year - 1) + '-12-31')
+        return official_cards.treasury_display(read, at)
+    got = shown(datetime(2027,1,2,12,tzinfo=timezone.utc))
+    assert (got['status'], got['observed'], got['tenYearPct'], got['spreadPp']) == ('ok','2026-12-31',5.21,0.23), got
+    assert shown(datetime(2027,1,5,12,tzinfo=timezone.utc), new='2027-01-04')['observed'] == '2027-01-04'
+    assert shown(datetime(2027,1,8,12,tzinfo=timezone.utc))['status'] == 'stale'
+    assert shown(datetime(2027,1,2,12,tzinfo=timezone.utc), 503)['status'] == 'unavailable'
+    assert shown(datetime(2027,2,2,12,tzinfo=timezone.utc))['status'] == 'unavailable'
 
 
 def main():
@@ -145,6 +234,9 @@ def main():
     older_release_survives()
     bis_outage_keeps_the_last_rows()
     quiet_days_keep_the_job_moving()
+    broken_page_keeps_its_link()
+    latin_feed_is_read()
+    new_year_uses_last_years_yields()
     print('PASS verified title metadata, source scope, importance and timeout retention')
 
 if __name__=='__main__':
