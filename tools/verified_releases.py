@@ -274,7 +274,8 @@ def retain_on_timeout(prior, links, audit, now):
         batch = links['supplement'][src]
         info = audit.get(src, {})
         unread = info.get('detailUnread', ())
-        if batch != {'status':'failed', 'items':[]} or not (info.get('feedTimeout') is True or unread):
+        partial = batch['status'] == 'verified' and bool(unread)   # some pages opened, others were cut
+        if not partial and (batch != {'status':'failed', 'items':[]} or not (info.get('feedTimeout') is True or unread)):
             continue
         old = prior['supplement'][src]
         if old.get('status') == 'failed' and old.get('items') == []:
@@ -310,6 +311,15 @@ def retain_on_timeout(prior, links, audit, now):
                 if now - start <= v3.WINDOW:
                     keep.append(dict(url=url, topic=tag, releaseDate=date, **metadata))
         except (ValueError, TypeError, OverflowError, KeyError):
+            continue
+        if partial:
+            have = {(r['releaseDate'], r['topic']) for r in batch['items']}
+            keep = [r for r in keep if (r['releaseDate'], r['topic']) not in have][:3 - len(batch['items'])]
+            # One batch has one check time, so it goes back to the older one. A release from after that time
+            # cannot carry it; then only the pages that were read now are shown.
+            if keep and all(kr_day_start(datetime.strptime(r['releaseDate'], '%Y-%m-%d')) <= collected for r in batch['items']):
+                batch.update(collectedAt=stamp, items=batch['items'] + keep)
+                retained.add(src)
             continue
         if keep:
             batch['previous'] = dict(status='verified', collectedAt=stamp, items=keep)

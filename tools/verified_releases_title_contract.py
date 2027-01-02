@@ -149,6 +149,20 @@ def broken_page_keeps_its_link():
     for error in (HTTPError('u',404,'',{},None), ValueError('moved'), URLError(ssl.SSLCertVerificationError())):
         assert run(error) == (set(), []), error
 
+    # Page 2 opens and page 1 is cut: both stay, under the older check time.
+    def partial(checked, old=(1,)):
+        new = {'url':page.format(2), 'topic':'jobs', 'releaseDate':'2026-12-31', **title_metadata('MODS', titles[2], 'jobs')}
+        batch = {'status':'verified', 'collectedAt':now.isoformat(), 'items':[new]}
+        links = {'supplement':{'MODS':batch, 'MOTIR':{'status':'empty','items':[]}}}
+        items = [dict(row(n), releaseDate='2026-12-30') for n in old]
+        prior = {'supplement': {'MODS':{'status':'verified','collectedAt':checked.isoformat(),'items':items}, 'MOTIR':{'status':'empty','items':[]}}}
+        retain_on_timeout(prior, links, {'MODS':{'detailUnread':[page.format(1)]}}, now)
+        return [r['url'] for r in batch['items']], batch['collectedAt'], batch['status']
+    hour_ago, yesterday = now - timedelta(hours=1), now - timedelta(hours=24)
+    assert partial(hour_ago) == ([page.format(2), page.format(1)], hour_ago.isoformat(), 'verified')
+    assert partial(yesterday) == ([page.format(2)], now.isoformat(), 'verified')   # page 2 came out after that check
+    assert partial(hour_ago, old=(2,)) == ([page.format(2)], now.isoformat(), 'verified')
+
     def tries(url, *outcomes):
         left, calls = list(outcomes), []
         def once(u):
