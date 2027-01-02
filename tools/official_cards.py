@@ -50,7 +50,14 @@ def treasury_rows(text, expected_year, *, display=False):
 
 
 def rate_cards(now, read, *, latest_only=False):
-    rows = treasury_rows(read(TREASURY+str(now.year)), now.year, display=latest_only)
+    try:
+        rows = treasury_rows(read(TREASURY+str(now.year)), now.year, display=latest_only)
+    except HTTPError as exc:
+        # The new year's file appears with its first business day. Until then the address is a 404.
+        if exc.code != 404 or now.month != 1:
+            raise
+        exc.close()
+        rows = {}
     if now.month == 1 and (not rows if latest_only else
                            sum(all(x is not None for x in v) for v in rows.values()) < 2):
         rows.update(treasury_rows(read(TREASURY+str(now.year-1)), now.year-1, display=latest_only))
